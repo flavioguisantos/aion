@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 22 · 2026-12-20 · M3 parcial, E04 validada · [Registro 11](HISTORICO.md)**
+**Revisão 23 · 2026-12-20 · M3 parcial, E04 publicada · [Registro 12](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -13,7 +13,7 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - P02–P04 concluídas. [50 fichas](design/FEATURE_COMPARISON_MATRIX.md) e [23 ferramentas em sete grupos](design/TOOL_COMPARISON.md) com validação documental. Experimentos e benchmarks pendentes.
 - **P05 concluída** — [12 decisões](design/V0_DECISIONS.md), [sintaxe 0.1](../docs/language/spec.md) delimitada e três testes novos. Nenhuma tarefa ativa.
 - **M0 a M2 publicados** — CI aprovada em 935017d, dc06aaa e 0a2d8dc no remoto flavioguisantos/aion. [Prova Linux/WASI](../examples/shared-cart/README.md) restrita a uma função aritmética i32. Preservar .local-tools/wsl-aion e hello/.
-- **E04 concluída localmente** — M3 parcial. Movimentos, empréstimos e efeitos estáticos. 27 testes no Windows e no Ubuntu. Registrar SHA e CI no próximo registro conforme D12.
+- **E04 publicada em d7bc483** — M3 parcial. Movimentos, empréstimos e efeitos estáticos. 27 testes por host e CI aprovada no Windows e no Ubuntu. Se houver erro de certificado no push, consultar o registro 12.
 - **Próxima tarefa E05** — pacotes locais, lockfile e rejeição de imports incompatíveis. Consultar [controle](CONTROLE.md) e [registro 11](HISTORICO.md) para os demais critérios.
 
 ## Regra permanente D12 — commit e push por fase

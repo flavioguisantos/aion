@@ -34,7 +34,7 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | E02 | M1 publicado · Codex · 2026-12-19 | dc06aaa, CI aprovada, 18 testes por host e 44 programas de conformidade |
 | E03 | M2 experimental publicado · Codex · 2026-12-19 | 0a2d8dc, CI aprovada. [Carrinho Linux/WASI](../examples/shared-cart/README.md), cinco vetores, quatro builds e 21 testes por host |
 | G01 | Concluída · Codex · 2026-12-20 | D12 em AGENTS e AION. E02 e E03 publicados separadamente |
-| E04 | M3 parcial · Codex · 2026-12-20 | Verificação estática de propriedade, empréstimos e efeitos concluída. 27 testes por host. Registro 11 |
+| E04 | Publicada · M3 parcial · Codex · 2026-12-20 | d7bc483, CI aprovada. Verificação estática de propriedade, empréstimos e efeitos concluída. 27 testes por host. Registros 11 e 12 |
 | E05 | Próxima · M3 | Resolver pacotes locais e lockfile, rejeitar imports incompatíveis. Demais critérios no [roadmap](plano/29_ROADMAP.md) |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.
