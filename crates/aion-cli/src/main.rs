@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\nStatic checks only. No execution.\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion probe <directory> --target <target> (emit | eval [integers...])\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -251,6 +251,12 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         ["new", name] | ["new", name, "--template", "cli"] => create(name),
+        ["probe", dir, "--target", target, action @ ..] if !machine => {
+            return match project::probe(Path::new(dir), target, action) {
+                Ok(_) => ExitCode::SUCCESS,
+                Err(report) => report.emit(false, true),
+            };
+        }
         [cmd @ ("check" | "lock"), rest @ ..] => {
             let locked = rest.contains(&"--locked");
             let mut files = rest.iter().filter(|s| !s.starts_with('-'));

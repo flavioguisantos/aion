@@ -12,6 +12,7 @@ import tomllib
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--m2", action="store_true", help="Run the trusted cart on ELF and WASI")
+    parser.add_argument("--m3", action="store_true", help="Run M2 and the linked cart on ELF and WASI")
     opts = parser.parse_args()
     if os.geteuid() == 0:
         raise SystemExit("Run Linux CI as an unprivileged user.")
@@ -26,13 +27,15 @@ def main():
             shutil.copyfile(root / name, Path(tmp) / name)
         for name in ("crates", "templates", "tests", "schemas"):
             shutil.copytree(root / name, Path(tmp) / name, symlinks=True)
+        shutil.copytree(root / "examples/shared-cart", Path(tmp) / "examples/shared-cart")
         subprocess.run(
             ["pwsh", "-NoProfile", "-File", "tests/ci.ps1"],
             cwd=tmp, env=env, check=True,
         )
-        if opts.m2:
-            shutil.copytree(root / "examples/shared-cart", Path(tmp) / "examples/shared-cart")
+        if opts.m2 or opts.m3:
             subprocess.run(["python3", "tests/portability.py"], cwd=tmp, env=env, check=True)
+        if opts.m3:
+            subprocess.run(["python3", "tests/linked_cart.py"], cwd=tmp, env=env, check=True)
 
 
 if __name__ == "__main__":

@@ -43,6 +43,10 @@ pub struct Function<'a> {
 
 #[derive(Debug)]
 pub enum Statement<'a> {
+    Reject {
+        condition: Expr<'a>,
+        code: Node<'a>,
+    },
     Bind {
         name: Node<'a>,
         mutable: bool,
@@ -206,6 +210,26 @@ impl<'a> Parser<'a> {
             if !is_let && self.eat("=")? {
                 let value = self.expression(0, 0)?;
                 statements.push(Statement::Assign { name: first, value });
+            } else if !is_let && first.text == "reject" {
+                let condition = self.expression(0, 0)?;
+                self.take("with")?;
+                let code = self.atom(false)?;
+                if code.text.len() > 48
+                    || !code.text.as_bytes()[0].is_ascii_uppercase()
+                    || !code
+                        .text
+                        .bytes()
+                        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+                {
+                    return Err(Diagnostic {
+                        code: "E-PARSE-003",
+                        span: code.span,
+                        related: None,
+                        message: "Invalid rejection code".into(),
+                        suggestion: "Use an uppercase identifier of up to 48 characters".into(),
+                    });
+                }
+                statements.push(Statement::Reject { condition, code });
             } else if !is_let && first.text == "if" {
                 let condition = self.expression(0, 0)?;
                 let yes = self.return_block()?;

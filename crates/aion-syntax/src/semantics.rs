@@ -177,6 +177,7 @@ impl<'a> Checker<'a> {
         }
         for stmt in &f.statements {
             match stmt {
+                Statement::Reject { condition, .. } => self.typed(condition, Type::Bool),
                 Statement::Bind {
                     name,
                     mutable,

@@ -37,6 +37,8 @@ Cada operação declara se é aplicável, quais ferramentas requer e como falha.
 
 ## 17.2 Núcleo portátil, biblioteca padrão e adaptadores
 
+E06 implementa [perfis e adaptadores experimentais](../../docs/adr/0023-library-profiles.md) no [carrinho](../../examples/shared-cart/README.md). O identificador concreto de WASI Preview 1 é `wasm32-wasip1`. As APIs completas abaixo continuam planejadas.
+
 | Camada | Responsabilidade | Restrição de dependência |
 |---|---|---|
 | `core` | Tipos fundamentais, operações puras, erros e contratos | Sem SO, alocador obrigatório, relógio ou rede |

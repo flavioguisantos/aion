@@ -4,7 +4,7 @@ Status — Accepted for local static checks only
 
 ## Direction
 
-Resolve the [manifest subset](../../schemas/project-manifest.schema.json) offline. Each project has one product. CLI uses src/main.aion on linux-x86_64. Libraries use src/lib.aion and declare one or both of linux-x86_64 and wasm32-wasip1. Each dependency must cover every target declared by its consumer. These declarations do not certify execution.
+Resolve the [manifest subset](../../schemas/project-manifest.schema.json) offline. Each project has one product. CLI uses src/main.aion and libraries use src/lib.aion. Both declare one or both of linux-x86_64 and wasm32-wasip1. Each dependency must cover every target declared by its consumer. See [profiles and adapters](0023-library-profiles.md). These declarations do not certify execution.
 
 Use the following declaration in the [root manifest](../../tests/projects/cart/aion.toml) or a library manifest.
 

@@ -1,0 +1,7 @@
+module pricing;
+
+pub fn total(quantity: i32, cents: i32) -> i32 {
+    reject quantity < 0 with NEGATIVE_QUANTITY;
+    reject cents < 0 with INVALID_PRICE;
+    return quantity * cents;
+}

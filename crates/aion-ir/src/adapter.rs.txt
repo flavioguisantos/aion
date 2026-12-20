@@ -1,0 +1,11 @@
+fn main() {
+    let args: Result<Vec<i32>, _> = std::env::args_os().skip(1)
+        .map(|s| s.to_str().and_then(|s| s.parse().ok()).ok_or(())).collect();
+    match args {
+        Ok(args) if args.len() == ARG_COUNT => match eval(&args) {
+            Ok(value) => println!("{value}"),
+            Err(code) => println!("{code}"),
+        },
+        _ => { eprintln!("E-ARGUMENTS"); std::process::exit(2); }
+    }
+}

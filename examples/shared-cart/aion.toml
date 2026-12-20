@@ -1,0 +1,18 @@
+schema_version = "1.0"
+
+[package]
+name = "cart"
+version = "0.1.0"
+edition = "v0"
+
+[project]
+kind = "cli"
+profile = "std"
+
+[products.cli]
+kind = "cli"
+entry = "src/main.aion"
+targets = ["linux-x86_64", "wasm32-wasip1"]
+
+[dependencies]
+pricing = { path = "packages/pricing", version = "0.1.0" }

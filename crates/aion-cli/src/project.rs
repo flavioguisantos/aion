@@ -58,7 +58,16 @@ fn read(root: &Path, relative: &str, limit: u64) -> Result<String> {
     Ok(data.replace("\r\n", "\n"))
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Profile {
+    Core,
+    Alloc,
+    Std,
+}
+
 struct Package {
+    profile: Profile,
+    cli: bool,
     name: String,
     targets: BTreeSet<String>,
     deps: BTreeSet<String>,
@@ -89,6 +98,20 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
             return Err(bad());
         }
     }
+    let profile = match doc
+        .get_mut("project")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(bad)?
+        .remove("profile")
+    {
+        None => Profile::Std,
+        Some(v) => match v.as_str() {
+            Some("core") => Profile::Core,
+            Some("alloc") => Profile::Alloc,
+            Some("std") => Profile::Std,
+            _ => return Err(bad()),
+        },
+    };
     let name = doc["package"]["name"].as_str().ok_or_else(bad)?;
     if !super::valid_name(name) || dependency.is_some_and(|n| n != name) {
         return Err(bad());
@@ -110,7 +133,6 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
         }
     }
     if targets.is_empty()
-        || (kind == "cli" && target_list != &[json!("linux-x86_64")])
         || doc
             != json!({"schema_version":"1.0","package":{"name":name,"version":"0.1.0","edition":"v0"},
         "project":{"kind":kind},"products":{(kind):{"kind":kind,"entry":entry,"targets":target_list}}})
@@ -124,6 +146,8 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
     let record = json!({"name":name,"version":"0.1.0","manifest":file,"entry":entry,
         "targets":targets,"dependencies":deps,"manifest_sha256":hash(&raw),"source_sha256":hash(&source)});
     Ok(Package {
+        profile,
+        cli: kind == "cli",
         name: name.into(),
         targets,
         deps,
@@ -133,8 +157,22 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
     })
 }
 
-fn resolve(root: &Path) -> Result<(String, bool)> {
+struct Resolution {
+    lock: String,
+    required: bool,
+    program: Option<aion_ir::Function>,
+}
+fn resolve(root: &Path, target: Option<&str>) -> Result<Resolution> {
     let first = load(root, None)?;
+    if let Some(target) = target
+        && (!first.cli || first.profile != Profile::Std || !first.targets.contains(target))
+    {
+        return Err(invalid(
+            "aion.toml",
+            "E-TARGET-001",
+            "Choose a declared target of a std CLI product",
+        ));
+    }
     let name = first.name.clone();
     let mut pending = first.deps.clone();
     let mut bytes = first.source.len();
@@ -165,6 +203,13 @@ fn resolve(root: &Path) -> Result<(String, bool)> {
     let mut modules = BTreeMap::new();
     for (id, p) in &packages {
         for dep in &p.deps {
+            if p.profile < packages[dep].profile {
+                return Err(invalid(
+                    &p.entry,
+                    "E-PROFILE-001",
+                    &format!("{id} cannot depend on the higher profile of {dep}"),
+                ));
+            }
             if !p.targets.is_subset(&packages[dep].targets) {
                 return Err(invalid(
                     &p.entry,
@@ -174,6 +219,13 @@ fn resolve(root: &Path) -> Result<(String, bool)> {
             }
         }
         let module = m1::parse(&p.source).map_err(|d| errors(&p.entry, vec![d]))?;
+        if p.profile != Profile::Std && module.functions.iter().any(|f| !f.effects.is_empty()) {
+            return Err(invalid(
+                &p.entry,
+                "E-PROFILE-002",
+                "External effects require std",
+            ));
+        }
         if module.name.text != id.replace('-', "_") {
             return Err(invalid(
                 &p.entry,
@@ -205,7 +257,19 @@ fn resolve(root: &Path) -> Result<(String, bool)> {
     }
     let records: Vec<_> = packages.values().map(|p| &p.record).collect();
     let lock = json!({"lock_version":1,"root":name,"packages":records});
-    Ok((format!("{lock:#}\n"), packages.len() > 1))
+    let program = if target.is_some() {
+        Some(
+            aion_ir::link(&modules, &name)
+                .map_err(|e| invalid(&packages[&name].entry, "E-LINK-001", &e.code))?,
+        )
+    } else {
+        None
+    };
+    Ok(Resolution {
+        lock: format!("{lock:#}\n"),
+        required: packages.len() > 1,
+        program,
+    })
 }
 fn errors(file: &str, ds: Vec<aion_syntax::Diagnostic>) -> Report {
     Report {
@@ -216,15 +280,65 @@ fn errors(file: &str, ds: Vec<aion_syntax::Diagnostic>) -> Report {
 
 pub(super) fn run(dir: &Path, write: bool, locked: bool) -> Result<Report> {
     let root = dir.canonicalize().map_err(|_| io("aion.toml"))?;
-    let (expected, required) = resolve(&root)?;
+    let graph = resolve(&root, None)?;
+    verify_lock(&root, &graph, write, locked)?;
+    Ok(Report::ok())
+}
+
+pub(super) fn probe(dir: &Path, target: &str, action: &[&str]) -> Result<Report> {
+    let root = dir.canonicalize().map_err(|_| io("aion.toml"))?;
+    let graph = resolve(&root, Some(target))?;
+    verify_lock(&root, &graph, false, true)?;
+    let program = graph
+        .program
+        .ok_or_else(|| invalid("aion.toml", "E-LINK-001", "Missing program"))?;
+    let usage = || {
+        Report::fail(
+            2,
+            "E-USAGE-001",
+            None,
+            "Invalid probe arguments",
+            super::HELP,
+        )
+    };
+    match action {
+        ["emit"] => print!(
+            "{}",
+            program.emit_adapter(target).map_err(|e| invalid(
+                "aion.toml",
+                "E-LINK-001",
+                &e.code
+            ))?
+        ),
+        ["eval", args @ ..] => {
+            let args = args
+                .iter()
+                .map(|s| s.parse::<i32>())
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(|_| usage())?;
+            match program.evaluate(&args) {
+                Ok(value) => println!("{value}"),
+                Err(e) if e.code == "E-OVERFLOW" || e.code.starts_with("E-DOMAIN-") => {
+                    println!("{}", e.code)
+                }
+                Err(_) => return Err(usage()),
+            }
+        }
+        _ => return Err(usage()),
+    }
+    Ok(Report::ok())
+}
+
+fn verify_lock(root: &Path, graph: &Resolution, write: bool, locked: bool) -> Result<()> {
+    let expected = &graph.lock;
     let path = root.join("aion.lock");
     let exists = path.try_exists().map_err(|_| io("aion.lock"))? || path.is_symlink();
-    if exists && read(&root, "aion.lock", LIMIT)? == expected {
-        return Ok(Report::ok());
+    if exists && read(root, "aion.lock", LIMIT)? == *expected {
+        return Ok(());
     }
     if !write {
-        if !exists && !required && !locked {
-            return Ok(Report::ok());
+        if !exists && !graph.required && !locked {
+            return Ok(());
         }
         return Err(Report::fail(
             1,
@@ -244,5 +358,5 @@ pub(super) fn run(dir: &Path, write: bool, locked: bool) -> Result<Report> {
         let _ = fs::remove_file(temp);
         return Err(io("aion.lock"));
     }
-    Ok(Report::ok())
+    Ok(())
 }

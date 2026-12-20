@@ -1,4 +1,25 @@
-# Shared cart · M2 experiment
+# Shared cart · M3 linked project
+
+The [entry point](src/main.aion) imports [pricing](packages/pricing/src/lib.aion) from a local core library. The [manifest](aion.toml) selects both targets. The [lock](aion.lock) pins the normalized sources. A zero quantity or price is valid. A negative quantity takes precedence over a negative price. A product above 2147483647 cents reports E-OVERFLOW.
+
+Run the following in the prepared environment to check both M2 and M3.
+
+```powershell
+wsl.exe -d AION-Ubuntu-24.04 -u aionci --exec python3 tests/ci-wsl.py --m3
+```
+
+On 2026-12-20, the [isolated harness](../../tests/linked_cart.py) matched [12 vectors](m3-vectors.json) against the interpreter for each build. Four invalid argument lists per build returned status 2, including Unicode input and out-of-range i32. The following SHA-256 values identify that run.
+
+| Target | Optimization | SHA-256 |
+|---|---|---|
+| linux-x86_64 | 0 | e7d2269574d0d21736c592ac57d96bf0388335b620487b41690ba2e8bf2a4b94 |
+| linux-x86_64 | 2 | b51e178be72948cb0b0d6d1bd2f621364d6788fb43283936ba086dc6c1e23ecd |
+| wasm32-wasip1 | 0 | 5a9d8e602cd6c2c53cd0d99bb57296cb77965ea46f7809462b10585524471157 |
+| wasm32-wasip1 | 2 | cdfa12461db059c8fed6752b5e59aae794742369920fab36f87ebf000bd2f6f8 |
+
+See [ADR-0023](../../docs/adr/0023-library-profiles.md) for linker limits. Reproducibility across clean builds remains unverified.
+
+# M2 baseline
 
 The same [AION source](total.aion) is lowered once for code generation. The experiment emits Rust from validated IR and compiles the result with rustc for Linux ELF and WASI preview 1. The interpreter independently evaluates the IR from the same source. All three paths are compared with the [expected outputs](vectors.json). This is a portability test, not a shopping API.
 

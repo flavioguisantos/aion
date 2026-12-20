@@ -291,6 +291,86 @@ fn malformed_manifests_cannot_replace_the_lock() {
         assert_eq!(fs::read_to_string(p.0.join("aion.lock")).unwrap(), LOCK);
     }
 }
+#[test]
+fn profiles_restrict_effects_and_dependencies() {
+    let p = Project::cart();
+    let profile =
+        |s: &str, v: &str| s.replace("[project]", &format!("[project]\nprofile = \"{v}\""));
+    p.put("aion.toml", &profile(CART, "alloc"));
+    p.reject_project("E-PROFILE-001");
+    p.put("packages/pricing/aion.toml", &profile(LIB, "core"));
+    p.run(&["lock", "."], 0);
+    p.put(
+        "packages/pricing/src/lib.aion",
+        &PRICE.replace("-> i32", "-> i32 effects [network]"),
+    );
+    p.reject_project("E-PROFILE-002");
+    p.put("packages/pricing/aion.toml", &profile(LIB, "unknown"));
+    p.reject_project("E-MANIFEST-001");
+}
+
+#[test]
+fn adapter_requires_a_declared_target_and_fresh_lock() {
+    let p = Project::cart();
+    let emit = ["probe", ".", "--target", "linux-x86_64", "emit"];
+    assert!(p.run(&emit, 1).stdout.is_empty());
+    p.run(&["lock", "."], 0);
+    let code = String::from_utf8(p.run(&emit, 0).stdout).unwrap();
+    assert!(code.contains("checked_mul"));
+    assert_eq!(
+        p.run(&["probe", ".", "--target", "linux-x86_64", "eval"], 0)
+            .stdout,
+        b"375\n"
+    );
+    p.run(&["probe", ".", "--target", "wasm32-wasip1", "emit"], 1);
+    p.put("src/main.aion", &MAIN.replace("125", "150"));
+    assert!(p.run(&emit, 1).stdout.is_empty());
+}
+
+#[test]
+fn reject_server_only_import_before_emission() {
+    let p = Project::cart();
+    p.put("aion.toml", &CART.replace("linux-x86_64", "wasm32-wasip1"));
+    p.put(
+        "packages/pricing/aion.toml",
+        &LIB.replace(", \"wasm32-wasip1\"", ""),
+    );
+    p.reject_project("E-IMPORT-003");
+    let result = p.run(&["probe", ".", "--target", "wasm32-wasip1", "emit"], 1);
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("E-IMPORT-003")
+    );
+}
+
+#[test]
+fn rejection_guards_and_linker_limits() {
+    let p = Project::cart();
+    for (stmt, code) in [
+        ("reject 3 with BAD;", "E-TYPE-001"),
+        ("reject true with bad;", "E-PARSE-003"),
+    ] {
+        p.put(
+            "src/main.aion",
+            &MAIN.replace("return", &format!("{stmt} return")),
+        );
+        p.reject_project(code);
+    }
+    p.put(
+        "src/main.aion",
+        "module cart; pub fn main()->i32{return main();}",
+    );
+    p.run(&["lock", "."], 0);
+    let result = p.run(&["probe", ".", "--target", "linux-x86_64", "emit"], 1);
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("E-IR-LIMIT")
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn reject_linked_inputs_and_lock_destination() {

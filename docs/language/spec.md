@@ -14,7 +14,9 @@ effect    = "network" | "filesystem" | "environment" | "process" | "clock" | "ra
 param     = name, ":", (type | "&", [ "mut" ], "Resource") ;
 type      = "i32" | "bool" | "Resource" ;
 statement = ("let" | "var"), name, [ ":", type ], "=", expr, ";"
+          | "reject", expr, "with", code, ";"
           | name, "=", expr, ";" ;
+code      = uppercase, { uppercase | digit | "_" } ;
 exit      = "return", expr, ";" | "if", expr, branch, "else", branch ;
 branch    = "{", "return", expr, ";", "}" ;
 expr      = ordering, { "==", ordering } ;
@@ -57,6 +59,15 @@ The common lexical rules for id and integer appear below. Operators at the same 
 | E-PACKAGE-003 | Dependency cycle |
 | E-LOCK-001 | Missing or stale lockfile |
 | E-IO-003 | Inaccessible, oversized or unsupported project file |
+| E-PARSE-003 | Invalid rejection label |
+| E-PROFILE-001 | Dependency exceeds the consumer profile |
+| E-PROFILE-002 | Effects require std |
+| E-TARGET-001 | Probe requires a declared target of a std CLI |
+| E-LINK-001 | Missing entry, unsupported operation or expansion limit |
+
+### Domain rejection
+
+`reject quantity < 0 with NEGATIVE_QUANTITY;` requires a bool expression and a label of 1–48 uppercase ASCII letters, digits or underscores starting with a letter. A true condition immediately ends evaluation with `E-DOMAIN-NEGATIVE_QUANTITY`. Guards run in source order. A false condition continues. The scalar probe supports less-than guards only. Domain results are runtime output, separate from compiler diagnostics.
 
 ### Local imports
 
@@ -91,6 +102,9 @@ Use UTF-8 without BOM. Tokens use maximal matches. The words `module`, `pub`, `f
 `E-LEX-001` identifies an unsupported character, `002` an out-of-range number and `003` invalid UTF-8. `E-PARSE-001` indicates an expected token. Recovery inserts up to 16 missing statement terminators for analysis at a following let, return or closing brace. One further fatal error stops analysis. No source is rewritten.
 
 ## CLI
+
+- `aion probe DIR --target TARGET eval [integers...]` evaluates a locked [scalar project](../adr/0023-library-profiles.md) in the reference interpreter. It prints a decimal result, a domain error or E-OVERFLOW. All three are successful evaluations. Invalid argument lists exit with status 2.
+- `aion probe DIR --target TARGET emit` prints Rust for the target adapter. Compile and run trusted fixtures only in isolation. Probe output does not support --json.
 
 - `aion check DIR [--locked] [--json]` checks the [local graph](../adr/0007-package-integrity.md) without writing. A missing lock is allowed only for a project with no dependencies and without `--locked`. Existing locks must match.
 - `aion lock DIR [--json]` validates the full graph before creating or replacing `aion.lock`. Review source and manifest changes first. Both directory commands use semantic report 1.1.
