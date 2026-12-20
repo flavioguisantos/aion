@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 36 · 2026-12-20 · M4 parcial, E17 validada localmente · [Registro 25](HISTORICO.md)**
+**Revisão 38 · 2026-12-20 · M4 parcial, P06 concluída · [Registro 27](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -26,8 +26,12 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E14 publicada em 1b6d542** — [Consulta OSV](../docs/adr/0033-server-advisories.md) e atualização de serde_json para 1.0.157. CI aprovada.
 - **E15 publicada em 8de0c7b** — [SBOM CycloneDX](../docs/adr/0016-server-sbom.md) do servidor. CI aprovada.
 - **E16 publicada em 5518388** — [OCI Linux x86_64](../docs/adr/0016-server-sbom.md#e16-local-image) estático, dois builds idênticos. Amostra em target/e16. CI e Docker aprovados.
-- **E17 validada localmente** — [servidor e OCI nativos](../docs/adr/0027-linux-server-targets.md) para Linux GNU x86_64 e ARM64. 45 testes Windows e 49 Ubuntu x86_64. Registrar SHA e CI, inclusive ARM64 e Docker, na próxima revisão conforme D12.
-- **Próxima tarefa E18 · M4** — índice OCI local para amd64 e arm64, sem publicação de imagem. Ver [controle](CONTROLE.md), [§9](plano/09_CONTAINERS.md) e [§25](plano/25_OCI_KUBERNETES.md).
+- **E17 publicada em 5afd237** — [servidor e OCI nativos](../docs/adr/0027-linux-server-targets.md) para Linux GNU x86_64 e ARM64. 45 testes Windows e 49 Ubuntu x86_64. CI aprovada, inclusive ARM64 e Docker.
+- **Próxima tarefa E18 · M4** — GPT-6.2 Sol, médio (medium), para integrar imagens existentes em um índice OCI local para amd64 e arm64, sem publicação de imagem. Ver [controle](CONTROLE.md), [§9](plano/09_CONTAINERS.md) e [§25](plano/25_OCI_KUBERNETES.md).
+
+## Regra permanente D13 — seleção automática por tarefa
+
+A partir da E18, aplicar [a matriz e o fluxo de delegação](MODELOS.md). Antes da execução, informar e registrar modelo, raciocínio e justificativa. Acionar automaticamente o subagente escolhido sem aguardar aprovação da escolha. A sessão principal valida, registra a execução e eventuais substituições e encerra a tarefa. Preservar permissões específicas para ações sensíveis e manter D13 ao resumir.
 
 ## Regra permanente D12 — commit e push por fase
 

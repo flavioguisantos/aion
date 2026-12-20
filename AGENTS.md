@@ -10,4 +10,6 @@
 
 7. Ao final de cada fase, faça commit e push conforme D12 da memória. Confira o resultado no remoto.
 
+8. A partir da E18, siga [D13 — seleção automática](AION/MODELOS.md). Antes da execução, registre e informe o modelo, o raciocínio e o motivo. Delegue a tarefa solicitada a um subagente com o modelo e o esforço recomendados, sem aguardar aprovação da escolha. Verifique o resultado e registre desvios. Preserve as autorizações de ações sensíveis. Se você já é o subagente, execute apenas o escopo delegado e devolva evidências ao responsável, sem criar outros agentes, atualizar registros centrais, publicar ou tocar alertas.
+
 A continuidade depende de acesso aos mesmos arquivos atualizados. Se a memória estiver ausente ou divergente, confronte controle, histórico e arquivos reais antes de retomar.

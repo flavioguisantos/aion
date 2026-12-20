@@ -4,6 +4,8 @@
 
 ## 25.1 Compilação e imagem
 
+**E18 · próxima tarefa** — [GPT-6.2 Sol, raciocínio médio](../MODELOS.md#primeira-aplicação). Combinar as duas plataformas em um índice OCI local e verificar os descritores, sem publicar imagens.
+
 E16 implementa o [empacotamento local](../../docs/adr/0016-server-sbom.md#e16-local-image) em Linux GNU x86_64. A CLI gera diretamente uma camada com o binário estático e separa a compilação da imagem final. E17 adiciona [ARM64 nativo](../../docs/adr/0027-linux-server-targets.md) com uma imagem por arquitetura. Índice conjunto, Dockerfile multi-stage, assinatura e análise da imagem permanecem pendentes.
 
 - Linux `amd64` e `arm64`, cross-build quando toolchain suportar.

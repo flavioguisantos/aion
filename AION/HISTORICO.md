@@ -237,3 +237,13 @@ E16 publicada em 55183885a425d1ca31dae874227ad11ae99e94f5 com [CI e Docker aprov
 [ADR-0027](../docs/adr/0027-linux-server-targets.md), CLI, schemas, exemplos, testes, documentação e planos atualizados. Os dois templates de servidor aceitam --target linux-arm64, mantendo linux-x86_64 como padrão. A biblioteca pricing declara ARM64, com fonte intacta e lock regenerado via aion lock examples/shared-cart. Build, testes e OCI conferem manifesto, host GNU, tripla Cargo explícita e máquina ELF64. Auditoria, SBOM e caminhos acompanham o destino. A CI verifica uname, HTTP, worker, OSV, CycloneDX, imagem Docker e evidências separadas por arquitetura.
 
 Passaram cargo fmt, Clippy, testes de servidor da CLI, tests/ci.ps1 (45 Windows) e tests/ci-wsl.py --m4 (47 do workspace e dois do adaptador no Ubuntu x86_64 isolado), contratos, Linux/WASI, HTTP, worker e dois arquivos OCI idênticos. git diff --check e diff de hello limpos. ARM64 e Docker dependem da CI após o push. Registrar SHA e CI na próxima revisão conforme D12. M4 parcial, sem cross-build, certificação ou envio a registry. Próxima tarefa E18, índice OCI local para as duas arquiteturas.
+
+## Registro 26 · 2026-12-20 · Codex · C26
+
+Consulta de andamento. HEAD e origin/main em 5afd2375eba08ca14d16692fb632969e1c60f883, E17 com [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50682038342) no Windows e nos dois Linux, inclusive Docker em ambas as arquiteturas. Conferidos §9 e §29. Quatro de 12 marcos concluídos no escopo experimental, M4 parcial com Kubernetes pendente e sete posteriores. Sem estimativa de esforço ou prazo. Sem nova fase ou testes. E18 segue como próxima tarefa.
+
+## Registro 27 · 2026-12-20 · Codex · P06
+
+O usuário adotou [D13](MODELOS.md) sem aprovação por tarefa. A proposta anterior de aguardar confirmação foi descartada. Consultados [modelos](https://learn.chatgpt.com/docs/models), [créditos](https://learn.chatgpt.com/docs/pricing), [subagentes](https://learn.chatgpt.com/docs/agent-configuration/subagents) e catálogo da sessão. A leitura inicial da resposta de preços foi corrigida após erro de formato. Sem medição de economia ou qualidade no projeto.
+
+Atualizados AGENTS.md, índice, §25, §29, controle e memória. Criada matriz para E18 e planejamento M4–M11. Preservado o registro 26 local da E17. Verificados links locais, cobertura dos marcos, seleção da E18 e git diff --check. Fase apenas documental, sem alteração do modelo principal, subagente iniciado ou execução da E18. Aplicar GPT-6.2 Sol com esforço médio ao receber a próxima tarefa E18. Registrar SHA e CI conforme D12.

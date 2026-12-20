@@ -2,6 +2,8 @@
 
 [Índice](../README.md) · [Memória](../MEMORIA.md) · Planejamento
 
+Antes de executar cada tarefa, aplicar [D13 e as recomendações para M4–M11](../MODELOS.md). O controle identifica a próxima entrega.
+
 **M0.1** integra o M0. Antes de fechar a gramática v0, concluir a [pesquisa comparativa](../design/LANGUAGE_RESEARCH.md) e registrar as escolhas em [controle](../CONTROLE.md). A pesquisa pode ocorrer durante o planejamento.
 
 Os números identificam entregas. A coluna de dependências determina a ordem. M4, M6, M8, M9 e M10 compartilham M3 e podem evoluir separadamente quando os contratos usados estiverem estáveis. Priorizar M4 e M6 para demonstrar uma aplicação completa. M5 consome a toolchain e não bloqueia a linguagem.

@@ -6,6 +6,8 @@ AION pretende compartilhar a lógica de aplicações entre servidores, navegador
 
 **Como consultar** — Os módulos abaixo substituem o [plano V2.1 preservado](../AI_NATIVE_CODEX_MASTER_PLAN_V2.md) para manutenção. A numeração original foi mantida. Referências como §17.5 apontam para a subseção 17.5 do arquivo 17. Comandos, exemplos e APIs são propostas até sua verificação. Um arquivo de planejamento não concede permissão de execução.
 
+[D13 — Modelos e raciocínio por tarefa](MODELOS.md) · Seleção automática de subagentes a partir da E18.
+
 ## Design e pesquisa M0.1
 
 - [P05 — Decisões e conflitos da gramática v0](design/V0_DECISIONS.md) · [EBNF vigente](../docs/language/spec.md)
