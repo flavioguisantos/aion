@@ -97,7 +97,11 @@ pub fn lower(source: &str) -> Result<Function, Error> {
     let [f] = module.functions.as_slice() else {
         return Err(Error::global("E-IR-UNSUPPORTED"));
     };
-    if !f.public || f.result != Type::I32 || f.params.iter().any(|p| p.1 != Type::I32) {
+    if !f.public
+        || !f.effects.is_empty()
+        || f.result != Type::I32
+        || f.params.iter().any(|p| p.1 != Type::I32)
+    {
         return Err(Error::at("E-IR-UNSUPPORTED", f.name.span));
     }
     let mut builder = Builder {
@@ -222,6 +226,8 @@ mod tests {
     fn reject_unsupported_or_invalid_programs() {
         for src in [
             "fn f()->i32{return 1;}",
+            "pub fn f()->i32 effects [network] {return 1;}",
+            "pub fn f(r:Resource)->i32{return 1;}",
             "pub fn f()->bool{return true;}",
             "pub fn f()->i32{var x=0;return x;}",
             "pub fn f()->i32{return missing;}",

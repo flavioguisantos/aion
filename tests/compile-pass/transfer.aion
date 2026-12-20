@@ -1,0 +1,9 @@
+module transfer;
+
+fn inspect(item: &Resource) -> bool { return true; }
+
+pub fn transfer(item: Resource) -> Resource {
+    let inspected = inspect(&item);
+    let next = item;
+    return next;
+}

@@ -103,3 +103,11 @@ Sem publicação. A CI de 935017d não cobre E02/E03. Prova restrita a uma funç
 ## Registro 10 · 2026-12-19 · Codex · G01
 
 Revisão 21. Usuário autorizou commit e push por fase. D12 em AGENTS, controle e memória. Conferidos status e origin. Separei M1 e M2 no índice Git, preservando o diretório de trabalho. git diff --cached --check aprovado para M1. git push origin main confirmou dc06aaa, [CI iniciada](https://github.com/flavioguisantos/aion/actions/runs/50569995122). M2 segue neste commit com as evidências do registro 9. Conferir remoto e CI em E04.
+
+## Registro 11 · 2026-12-20 · Codex · G01 e E04
+
+Revisão 22. Push confirmado e CI aprovada para [M1 dc06aaa](https://github.com/flavioguisantos/aion/actions/runs/50569995122) e [M2 0a2d8dc](https://github.com/flavioguisantos/aion/actions/runs/50570048254). Conferidos histórico, origin/main e estado local na retomada.
+
+M3 parcial. Em aion-syntax, implementados Resource opaco, movimento, reinicialização, empréstimos por chamada, ramificações independentes e efeitos explícitos. aion-ir recusa assinaturas fora do subconjunto puro. Atualizados ADRs 0003/0005, especificação, README, design, backlog e contratos. Novos testes em crates/aion-syntax/tests/m3.rs e exemplos transfer.aion e moved.aion. Corrigidos erros Rust E0621 e E0499 no verificador e E0507 no teste de posição relacionada.
+
+Executados cargo fmt --all, cargo test --locked -p aion-syntax --test m3 (6/6), tests/ci.ps1 no Windows com CARGO_INCREMENTAL=0 e wsl.exe -d AION-Ubuntu-24.04 -u aionci --exec python3 tests/ci-wsl.py --m2. Formatação, build, Clippy, 27 testes por host, contratos JSON e regressão Linux/WASI passaram. git diff --check e git diff --exit-code -- hello limpos. Sem execução de Resource, liberação determinística ou aplicação de permissões em runtime. Próxima E05, depois biblioteca comum, adaptadores, build reproduzível e bloqueio de release com testes falhos. Conferir SHA e CI de E04 conforme D12.

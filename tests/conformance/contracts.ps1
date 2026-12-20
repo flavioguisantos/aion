@@ -30,6 +30,12 @@ try {
     Assert-Contract diagnostic $duplicate $true
     Assert-Contract diagnostic ($duplicate.Replace('"semantic"','"syntax"')) $false
     Assert-Contract diagnostic ($duplicate.Replace('"related"','"unknown"')) $false
+    $transfer = & $bin check "$root/tests/compile-pass/transfer.aion" --json
+    if ($LASTEXITCODE) { throw "Transfer rejected" }
+    Assert-Contract diagnostic $transfer $true
+    $moved = & $bin check "$root/tests/compile-fail/moved.aion" --json
+    if ($LASTEXITCODE -ne 1 -or ($moved | ConvertFrom-Json).diagnostics[0].code -ne 'E-OWN-001') { throw "Missing move diagnostic" }
+    Assert-Contract diagnostic $moved $true
     # Finish with the successful invocation so the calling shell also sees exit 0.
     foreach ($case in @('missing', "$root/tests/compile-fail/semicolon.aion", "$root/tests/compile-fail/character.aion", 'hello/src/main.aion')) {
         $result = & $bin check $case --json

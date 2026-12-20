@@ -5,7 +5,9 @@ use crate::{
 use std::collections::BTreeMap;
 
 const MAX_ERRORS: usize = 32;
+#[derive(Clone, Copy)]
 struct Local {
+    moved: Option<Span>,
     ty: Option<Type>,
     mutable: bool,
     span: Span,
@@ -15,6 +17,8 @@ struct Checker<'a> {
     functions: BTreeMap<&'a str, &'a Function<'a>>,
     locals: BTreeMap<&'a str, Local>,
     errors: Vec<Diagnostic>,
+    effects: &'a [Node<'a>],
+    loans: BTreeMap<&'a str, (bool, Span)>,
 }
 
 /// Check one module without following imports, executing functions or reading files.
@@ -79,6 +83,7 @@ impl<'a> Checker<'a> {
             self.locals.insert(
                 name.text,
                 Local {
+                    moved: None,
                     ty,
                     mutable,
                     span: name.span,
@@ -112,8 +117,9 @@ impl<'a> Checker<'a> {
         let actual = self.infer(expr);
         self.require(expr.span, expected, actual);
     }
-    fn function(&mut self, f: &Function<'a>) {
+    fn function(&mut self, f: &'a Function<'a>) {
         self.locals.clear();
+        self.effects = &f.effects;
         for &(name, ty) in &f.params {
             self.declare(name, Some(ty), false);
         }
@@ -133,16 +139,18 @@ impl<'a> Checker<'a> {
                 }
                 Statement::Assign { name, value } => {
                     let actual = self.infer(value);
-                    if let Some(local) = self.locals.get(name.text) {
+                    if let Some(local) = self.locals.get_mut(name.text) {
                         if !local.mutable {
+                            let declared = local.span;
                             self.error(
                                 "E-MUT-001",
                                 name.span,
                                 format!("Cannot assign to {}", name.text),
                                 "Use a mutable local declared with var",
-                                Some(local.span),
+                                Some(declared),
                             );
                         } else if let Some(expected) = local.ty {
+                            local.moved = None;
                             self.require(value.span, expected, actual);
                         }
                     } else {
@@ -155,8 +163,60 @@ impl<'a> Checker<'a> {
             Exit::Return(value) => self.typed(value, f.result),
             Exit::Branch { condition, yes, no } => {
                 self.typed(condition, Type::Bool);
+                let after_condition = self.locals.clone();
                 self.typed(yes, f.result);
+                self.locals = after_condition;
                 self.typed(no, f.result);
+            }
+        }
+    }
+    fn access(&mut self, name: Node<'a>, borrow: Option<bool>) -> Option<Type> {
+        let Some(local) = self.locals.get_mut(name.text) else {
+            self.unknown(name);
+            return None;
+        };
+        let ty = local.ty?;
+        let declared = local.span;
+        if let Some(first) = local.moved {
+            self.error(
+                "E-OWN-001",
+                name.span,
+                format!("{} was already moved", name.text),
+                "Use the new owner or borrow before moving",
+                Some(first),
+            );
+            return None;
+        }
+        if let Some(&(exclusive, first)) = self.loans.get(name.text)
+            && (exclusive || borrow != Some(false))
+        {
+            self.error(
+                "E-OWN-002",
+                name.span,
+                format!("Conflicting access to {}", name.text),
+                "Finish the previous call before accessing this resource",
+                Some(first),
+            );
+            return None;
+        }
+        match (ty, borrow) {
+            (Type::Resource, None) => {
+                local.moved = Some(name.span);
+                Some(ty)
+            }
+            (Type::I32 | Type::Bool, None) => Some(ty),
+            (Type::Resource | Type::Exclusive | Type::Shared, Some(false)) => Some(Type::Shared),
+            (Type::Exclusive, Some(true)) => Some(Type::Exclusive),
+            (Type::Resource, Some(true)) if local.mutable => Some(Type::Exclusive),
+            _ => {
+                self.error(
+                    "E-OWN-003",
+                    name.span,
+                    format!("Invalid access to {}", name.text),
+                    "Borrow a resource explicitly and use a mutable owner for exclusive access",
+                    Some(declared),
+                );
+                None
             }
         }
     }
@@ -164,13 +224,17 @@ impl<'a> Checker<'a> {
         match &expr.kind {
             ExprKind::Integer(_) => Some(Type::I32),
             ExprKind::Boolean(_) => Some(Type::Bool),
-            ExprKind::Local(name) => match self.locals.get(name.text) {
-                Some(local) => local.ty,
-                None => {
-                    self.unknown(*name);
-                    None
-                }
-            },
+            ExprKind::Local(name) => self.access(*name, None),
+            ExprKind::Borrow(name, _) => {
+                self.error(
+                    "E-OWN-003",
+                    name.span,
+                    "Borrow outside a call".into(),
+                    "Borrow only in a call argument",
+                    None,
+                );
+                None
+            }
             ExprKind::Call(name, args) => {
                 let signature = self.functions.get(name.text).copied();
                 match signature {
@@ -194,11 +258,38 @@ impl<'a> Checker<'a> {
                     ),
                     _ => (),
                 }
+                if let Some(f) = signature {
+                    for effect in &f.effects {
+                        if !self.effects.iter().any(|e| e.text == effect.text) {
+                            self.error(
+                                "E-EFFECT-001",
+                                name.span,
+                                format!("Call to {} requires effect {}", name.text, effect.text),
+                                "Declare the required effect on the caller or remove the call",
+                                Some(effect.span),
+                            );
+                        }
+                    }
+                }
+                // Keep earlier argument loans active through nested calls.
+                let mut acquired = Vec::new();
                 for (index, arg) in args.iter().enumerate() {
-                    let actual = self.infer(arg);
+                    let actual = if let ExprKind::Borrow(n, exclusive) = &arg.kind {
+                        let ty = self.access(*n, Some(*exclusive));
+                        if ty.is_some() && !self.loans.contains_key(n.text) {
+                            self.loans.insert(n.text, (*exclusive, n.span));
+                            acquired.push(n.text);
+                        }
+                        ty
+                    } else {
+                        self.infer(arg)
+                    };
                     if let Some((_, ty)) = signature.and_then(|f| f.params.get(index)) {
                         self.require(arg.span, *ty, actual);
                     }
+                }
+                for local in acquired {
+                    self.loans.remove(local);
                 }
                 signature.map(|f| f.result)
             }
@@ -206,7 +297,15 @@ impl<'a> Checker<'a> {
                 if op.text == "==" {
                     let left = self.infer(lhs);
                     let right = self.infer(rhs);
-                    if let Some(expected) = left {
+                    if left == Some(Type::Resource) {
+                        self.error(
+                            "E-TYPE-001",
+                            op.span,
+                            "Resource equality is undefined".into(),
+                            "Compare scalar values",
+                            None,
+                        );
+                    } else if let Some(expected) = left {
                         self.require(rhs.span, expected, right);
                     }
                     Some(Type::Bool)

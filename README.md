@@ -2,6 +2,8 @@
 
 Experimental static checker and CLI project generator. AION checks local names, function calls, i32 and bool types, mutable variables and terminal branches without an AI service. A separate [portability experiment](examples/shared-cart/README.md) compiles a small pure subset via Rust for Linux and WASI. General-purpose build, run, package resolution and target certification are pending.
 
+The experimental [M3 checker](docs/language/spec.md) tracks resource moves, call-scoped borrows and declared effects. Compare [a valid transfer](tests/compile-pass/transfer.aion) with [use after move](tests/compile-fail/moved.aion). These checks are static only.
+
 ## Try it
 
 Use Rust 1.90.0 with Cargo, rustfmt, Clippy and a native linker in an authorized isolated workspace. From the repository root choose an unused project name.

@@ -97,7 +97,9 @@ impl<'a> Lexer<'a> {
                 self.bump();
                 Kind::Symbol
             }
-            Some(':' | ',' | '+' | '-' | '*' | '<') if self.extended => Kind::Symbol,
+            Some(':' | ',' | '+' | '-' | '*' | '<' | '&' | '[' | ']') if self.extended => {
+                Kind::Symbol
+            }
             Some('(' | ')' | '{' | '}' | '=' | ';') => Kind::Symbol,
             _ => {
                 return Err(Diagnostic {

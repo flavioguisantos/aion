@@ -1,0 +1,6 @@
+module transfer;
+
+pub fn transfer(item: Resource) -> Resource {
+    let next = item;
+    return item;
+}

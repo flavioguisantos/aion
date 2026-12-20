@@ -1,6 +1,8 @@
 # Efeitos e capacidades
 
-[Índice](../README.md) · [Controle](../CONTROLE.md) · M0.1 · Proposta
+[Índice](../README.md) · [Controle](../CONTROLE.md) · M3 · Parcial
+
+Declarações de efeitos verificadas por chamada. Permissões e execução ainda pendentes. [Regras implementadas](../../docs/language/spec.md).
 
 Comparar inferência inspirada em Koka com anotações explícitas em APIs públicas. Diferenciar efeito possível da função, recurso oferecido pelo destino, permissão declarada pelo produto e autorização efetiva do ambiente.
 

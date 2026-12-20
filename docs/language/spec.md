@@ -1,4 +1,4 @@
-# AION v0 · Static checker 0.2
+# AION v0 · Static checker 0.2 with experimental M3 extensions
 
 The default checker validates a single module. It never executes a program. The [0.1 baseline](../../AION/design/V0_DECISIONS.md) remains available with `--syntax-only`. See [ADR-0028](../adr/0028-static-check.md).
 
@@ -7,9 +7,11 @@ The default checker validates a single module. It never executes a program. The 
 ```ebnf
 program   = "module", id, ";", function, { function }, EOF ;
 function  = [ "pub" ], "fn", name, "(", [ param, { ",", param } ], ")",
-            "->", type, "{", { statement }, exit, "}" ;
-param     = name, ":", type ;
-type      = "i32" | "bool" ;
+            "->", type, [ effects ], "{", { statement }, exit, "}" ;
+effects   = "effects", "[", [ effect, { ",", effect } ], "]" ;
+effect    = "network" | "filesystem" | "environment" | "process" | "clock" | "random" ;
+param     = name, ":", (type | "&", [ "mut" ], "Resource") ;
+type      = "i32" | "bool" | "Resource" ;
 statement = ("let" | "var"), name, [ ":", type ], "=", expr, ";"
           | name, "=", expr, ";" ;
 exit      = "return", expr, ";" | "if", expr, branch, "else", branch ;
@@ -19,7 +21,8 @@ ordering  = sum, { "<", sum } ;
 sum       = product, { ("+" | "-"), product } ;
 product   = primary, { "*", primary } ;
 primary   = integer | "true" | "false" | "(", expr, ")"
-          | name, [ "(", [ expr, { ",", expr } ], ")" ] ;
+          | name, [ "(", [ arg, { ",", arg } ], ")" ] ;
+arg       = expr | "&", [ "mut" ], name ;
 name      = id - ("true" | "false") ;
 ```
 
@@ -29,8 +32,8 @@ The common lexical rules for id and integer appear below. Operators at the same 
 
 - Collect signatures before bodies. Forward calls and recursion are allowed. Each function has its own parameter and local namespace, separate from function names. No entry point is required for checking.
 - Check initializers before introducing bindings. A duplicate keeps the first declaration. Parameters and `let` are immutable. Only `var` may be reassigned. Infer local types from initializers when annotations are omitted.
-- Require exact argument counts and types. Arithmetic and less-than take i32 operands. Arithmetic returns i32. Comparisons return bool. Equality requires two operands of the same type. Both branches must return the declared type and the condition must be bool.
-- Unknown values suppress dependent type mismatches. Collect up to 32 semantic diagnostics in pass order and sort by start, end and code. Related positions point to the original declaration in the same file.
+- Require exact argument counts and types. Arithmetic and less-than take i32 operands. Arithmetic returns i32. Comparisons return bool. Equality requires two scalar operands of the same type. Both branches must return the declared type and the condition must be bool.
+- Unknown values suppress dependent type mismatches. Collect up to 32 semantic diagnostics in pass order and sort by start, end and code. Related positions identify the declaration, transfer, active loan or effect in the same file.
 
 | Code | Meaning |
 |---|---|
@@ -40,8 +43,19 @@ The common lexical rules for id and integer appear below. Operators at the same 
 | E-MUT-001 | Assignment to an immutable binding |
 | E-CALL-001 | Incorrect argument count |
 | E-TYPE-001 | Incompatible types |
+| E-OWN-001 | Use after move |
+| E-OWN-002 | Move or conflicting loan during a borrow |
+| E-OWN-003 | Invalid borrow or use of a borrowed parameter as an owned value |
+| E-EFFECT-001 | Missing declared effect at a call |
 
-The checker verifies literal range but does not evaluate arithmetic, prove termination, check dynamic overflow or enforce ownership and effects. [Cart example](../../tests/compile-pass/cart.aion) · [Duplicate declaration](../../tests/compile-fail/duplicate.aion)
+### M3 static subset
+
+- Copy i32 and bool. A Resource is opaque and enters through a parameter or call. Reading an owner by value moves it, including binding, assignment, argument passing and return. Evaluate left to right. Assignment evaluates its right side first and restores a mutable destination. Each terminal branch starts with the state after evaluating the condition.
+- Borrow only as a direct argument. Shared loans may overlap. Exclusive loans require a mutable owner or exclusive parameter. A loan ends when that call completes, including evaluation of later arguments. Reborrow parameters explicitly. References cannot be stored or returned. In a borrow, mut immediately after & is a modifier.
+- Effects are explicit upper bounds. Omission means the empty set. Each call requires the entire declared set of its callee, even on an unreachable branch. Repeated and unknown effects are syntax errors. See [memory](../adr/0003-memory.md) and [capabilities](../adr/0005-capabilities.md).
+- Resource cleanup, I/O, permissions and execution of these extensions remain pending.
+
+The checker verifies literal range but does not evaluate arithmetic, prove termination or check dynamic overflow. [Cart example](../../tests/compile-pass/cart.aion) · [Duplicate declaration](../../tests/compile-fail/duplicate.aion)
 
 ## Syntax 0.1 and shared lexical rules
 

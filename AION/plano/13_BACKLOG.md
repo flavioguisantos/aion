@@ -6,7 +6,7 @@
 
 - [x] ADR-0001: Rust como implementação do toolchain.
 - [x] ADR-0002: [gramática inicial v0](../../docs/adr/0002-grammar-and-types.md). A análise de tipos permanece no item do subconjunto tipado de M1.
-- [ ] ADR-0003: ownership/borrowing vs alternativas e escopo realista.
+- [x] [ADR-0003](../../docs/adr/0003-memory.md) — propriedade e empréstimos no verificador. Liberação em execução pendente.
 - [ ] ADR-0004: typed IR e estratégia LLVM.
 - [ ] ADR-0005: capabilities e sandbox enforcement.
 - [ ] ADR-0006: MCP stdio, permissões e superfície de ferramentas.

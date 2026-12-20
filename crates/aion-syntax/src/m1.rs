@@ -1,4 +1,4 @@
-//! Grammar 0.2. The baseline parser remains available as crate::parse.
+//! Grammar 0.2 with experimental M3 checks. The baseline parser remains available as crate::parse.
 use crate::{Diagnostic, Lexer, Node, Parser, Span, lexer::Kind};
 
 const MAX_DEPTH: usize = 32;
@@ -7,12 +7,18 @@ const MAX_DEPTH: usize = 32;
 pub enum Type {
     I32,
     Bool,
+    Resource,
+    Shared,
+    Exclusive,
 }
 impl Type {
     pub fn name(self) -> &'static str {
         match self {
             Self::I32 => "i32",
             Self::Bool => "bool",
+            Self::Resource => "Resource",
+            Self::Shared => "&Resource",
+            Self::Exclusive => "&mut Resource",
         }
     }
 }
@@ -29,6 +35,7 @@ pub struct Function<'a> {
     pub public: bool,
     pub params: Vec<(Node<'a>, Type)>,
     pub result: Type,
+    pub effects: Vec<Node<'a>>,
     pub statements: Vec<Statement<'a>>,
     pub exit: Exit<'a>,
 }
@@ -69,6 +76,7 @@ pub enum ExprKind<'a> {
     Integer(i32),
     Boolean(bool),
     Local(Node<'a>),
+    Borrow(Node<'a>, bool),
     Call(Node<'a>, Vec<Expr<'a>>),
     Binary(Box<Expr<'a>>, Node<'a>, Box<Expr<'a>>),
 }
@@ -114,8 +122,10 @@ impl<'a> Parser<'a> {
             Ok(Type::I32)
         } else if self.eat("bool")? {
             Ok(Type::Bool)
+        } else if self.eat("Resource")? {
+            Ok(Type::Resource)
         } else {
-            Err(self.expected("i32 or bool"))
+            Err(self.expected("i32, bool or Resource"))
         }
     }
 
@@ -129,7 +139,18 @@ impl<'a> Parser<'a> {
             loop {
                 let param = self.local_name()?;
                 self.take(":")?;
-                params.push((param, self.ty()?));
+                let ty = if self.eat("&")? {
+                    let exclusive = self.eat("mut")?;
+                    self.take("Resource")?;
+                    if exclusive {
+                        Type::Exclusive
+                    } else {
+                        Type::Shared
+                    }
+                } else {
+                    self.ty()?
+                };
+                params.push((param, ty));
                 if !self.eat(",")? {
                     break;
                 }
@@ -138,6 +159,26 @@ impl<'a> Parser<'a> {
         }
         self.take("->")?;
         let result = self.ty()?;
+        let mut effects: Vec<Node<'a>> = Vec::new();
+        if self.eat("effects")? {
+            self.take("[")?;
+            if self.token.text != "]" {
+                loop {
+                    if !matches!(
+                        self.token.text,
+                        "network" | "filesystem" | "environment" | "process" | "clock" | "random"
+                    ) || effects.iter().any(|e| e.text == self.token.text)
+                    {
+                        return Err(self.expected("a known effect not already listed"));
+                    }
+                    effects.push(self.atom(false)?);
+                    if !self.eat(",")? {
+                        break;
+                    }
+                }
+            }
+            self.take("]")?;
+        }
         self.take("{")?;
         let mut statements = Vec::new();
         let exit = loop {
@@ -191,6 +232,7 @@ impl<'a> Parser<'a> {
             public,
             params,
             result,
+            effects,
             statements,
             exit,
         })
@@ -241,7 +283,21 @@ impl<'a> Parser<'a> {
                 let mut args = Vec::new();
                 if self.token.text != ")" {
                     loop {
-                        let arg = self.expression(0, depth + 1)?;
+                        let arg = if self.token.text == "&" {
+                            let start = self.take("&")?.start;
+                            let exclusive = self.eat("mut")?;
+                            let local = self.local_name()?;
+                            Expr {
+                                span: Span {
+                                    start,
+                                    end: local.span.end,
+                                },
+                                kind: ExprKind::Borrow(local, exclusive),
+                                height: 1,
+                            }
+                        } else {
+                            self.expression(0, depth + 1)?
+                        };
                         height = height.max(arg.height + 1);
                         args.push(arg);
                         if !self.eat(",")? {

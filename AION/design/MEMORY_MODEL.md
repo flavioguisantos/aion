@@ -1,6 +1,8 @@
 # Modelo de memória
 
-[Índice](../README.md) · [Controle](../CONTROLE.md) · M0.1 · Proposta
+[Índice](../README.md) · [Controle](../CONTROLE.md) · M3 · Parcial
+
+Transferência de Resource, empréstimos por chamada e reatribuição verificados. Destruição ainda pendente. [Regras implementadas](../../docs/language/spec.md).
 
 **Hipótese para ADR-0003** — Propriedade única, transferências explícitas na semântica, empréstimos de escopo limitado e inferência local. Avaliar cópia para valores escalares. Documentar quando cópia é permitida e o custo de clonagem. Comparar com contagem de referências e coleta automática quanto a ciclos, pausas, custo em Wasm e complexidade de uso.
 

@@ -31,9 +31,10 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | P04 | Concluída · Codex · 2026-12-19 | [50 fichas e síntese](design/LANGUAGE_RESEARCH.md), [23 ferramentas em sete grupos](design/TOOL_COMPARISON.md), sobreposições consolidadas e adiamentos justificados. Registro 5 |
 | P05 | Concluída · Codex · 2026-12-19 | [Revisão de v0](design/V0_DECISIONS.md), especificação, ADR-0002 e testes de compatibilidade. M0.1 documental concluído. Registro 6 |
 | E01 | M0 concluído · 2026-12-19 | [GitHub Actions 935017d](https://github.com/flavioguisantos/aion/actions/runs/50568646586) aprovado em Windows e Ubuntu |
-| E02 | M1 concluído localmente · Codex · 2026-12-19 | 18 testes por host, 44 programas de conformidade, JSON 1.0/1.1 e entrada para fuzzing. Registro 8 |
-| E03 | M2 experimental validado localmente · Codex · 2026-12-19 | [Carrinho em Linux e WASI](../examples/shared-cart/README.md), cinco vetores, quatro builds e 21 testes por host |
-| E04 | Em execução · Codex · 2026-12-19 | M3, propriedade e efeitos em crates, tests e docs. Pacotes, lockfile e gates seguem no [roadmap](plano/29_ROADMAP.md) |
-| G01 | Em execução · Codex · 2026-12-19 | Registrar D12 em AGENTS e AION, separar e publicar os arquivos de E02 e E03 |
+| E02 | M1 publicado · Codex · 2026-12-19 | dc06aaa, CI aprovada, 18 testes por host e 44 programas de conformidade |
+| E03 | M2 experimental publicado · Codex · 2026-12-19 | 0a2d8dc, CI aprovada. [Carrinho Linux/WASI](../examples/shared-cart/README.md), cinco vetores, quatro builds e 21 testes por host |
+| G01 | Concluída · Codex · 2026-12-20 | D12 em AGENTS e AION. E02 e E03 publicados separadamente |
+| E04 | M3 parcial · Codex · 2026-12-20 | Verificação estática de propriedade, empréstimos e efeitos concluída. 27 testes por host. Registro 11 |
+| E05 | Próxima · M3 | Resolver pacotes locais e lockfile, rejeitar imports incompatíveis. Demais critérios no [roadmap](plano/29_ROADMAP.md) |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.
