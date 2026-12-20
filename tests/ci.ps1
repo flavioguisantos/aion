@@ -13,6 +13,7 @@ try {
     cargo build --workspace --locked
     cargo clippy --locked --workspace --all-targets -- -D warnings
     cargo test --workspace --locked
+    & $Python -B tests/resource_cleanup.py --check
     & "$PSScriptRoot/conformance/contracts.ps1" -Python $Python
 } finally {
     Pop-Location

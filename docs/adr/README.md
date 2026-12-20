@@ -2,7 +2,7 @@
 
 - [0001 Rust workspace](0001-rust-workspace.md) — Applied for prototype
 - [0002 Grammar and types](0002-grammar-and-types.md) — Accepted for syntax 0.1 only
-- [0003 Memory](0003-memory.md) — Static subset accepted
+- [0003 Memory](0003-memory.md) — Static subset and experimental Rust cleanup
 - [0004 Typed IR](0004-typed-ir.md) — Proposed
 - [0005 Capabilities](0005-capabilities.md) — Static subset experimental
 - [0006 MCP boundary](0006-mcp-boundary.md) — Proposed

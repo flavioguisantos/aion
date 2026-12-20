@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -104,7 +104,7 @@ fn diagnostic(file: &str, d: Diagnostic) -> Value {
     value
 }
 
-fn check(path: &str, semantic: bool) -> Report {
+fn read_source(path: &str) -> Result<(String, String), Report> {
     let p = Path::new(path);
     let cwd = env::current_dir().ok();
     let file = cwd
@@ -128,37 +128,45 @@ fn check(path: &str, semantic: bool) -> Report {
         )
     };
     if !p.is_file() {
-        return fail("Source is missing or not a regular file");
+        return Err(fail("Source is missing or not a regular file"));
     }
     let mut bytes = Vec::new();
     if File::open(p)
         .and_then(|f| f.take(LIMIT + 1).read_to_end(&mut bytes))
         .is_err()
     {
-        return fail("Cannot read source");
+        return Err(fail("Cannot read source"));
     }
     if bytes.len() as u64 > LIMIT {
-        return Report::fail(
+        return Err(Report::fail(
             4,
             "E-LIMIT-001",
             Some(&name),
             "Source exceeds 1 MiB",
             "Split the source into smaller files",
-        );
+        ));
     }
-    let Ok(source) = std::str::from_utf8(&bytes) else {
-        return Report::fail(
+    let Ok(source) = String::from_utf8(bytes) else {
+        return Err(Report::fail(
             1,
             "E-LEX-003",
             Some(&name),
             "Invalid UTF-8",
             "Save the source as UTF-8",
-        );
+        ));
+    };
+    Ok((name, source))
+}
+
+fn check(path: &str, semantic: bool) -> Report {
+    let (name, source) = match read_source(path) {
+        Ok(input) => input,
+        Err(report) => return report,
     };
     let result = if semantic {
-        aion_syntax::check(source)
+        aion_syntax::check(&source)
     } else {
-        aion_syntax::parse(source).map(|_| ())
+        aion_syntax::parse(&source).map(|_| ())
     };
     match result {
         Ok(_) => Report::ok(),
@@ -279,6 +287,22 @@ fn main() -> ExitCode {
                 }
                 Err(report) => report.emit(machine, true),
             };
+        }
+        ["probe", file, "emit-resource"] if !machine => {
+            let (name, source) = match read_source(file) {
+                Ok(input) => input,
+                Err(report) => return report.emit(false, true),
+            };
+            match aion_ir::emit_resource_module(&source) {
+                Ok(code) => {
+                    print!("{code}");
+                    return ExitCode::SUCCESS;
+                }
+                Err(errors) => Report {
+                    status: 1,
+                    diagnostics: errors.into_iter().map(|d| diagnostic(&name, d)).collect(),
+                },
+            }
         }
         ["probe", dir, "--target", target, action @ ..] if !machine => {
             return match project::probe(Path::new(dir), target, action) {

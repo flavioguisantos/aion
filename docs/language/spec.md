@@ -73,12 +73,12 @@ The common lexical rules for id and integer appear below. Operators at the same 
 
 Write `import pricing::total;` after the module declaration and call `total(3, 125)`. Only public functions in declared direct libraries are visible through imports. Imported names share the function namespace. Collisions are errors. Type, ownership and effect checks apply across modules. Related call diagnostics point to the local import. Standalone file mode never resolves dependencies.
 
-### M3 static subset
+### M3 ownership and effects
 
 - Copy i32 and bool. A Resource is opaque and enters through a parameter or call. Reading an owner by value moves it, including binding, assignment, argument passing and return. Evaluate left to right. Assignment evaluates its right side first and restores a mutable destination. Each terminal branch starts with the state after evaluating the condition.
 - Borrow only as a direct argument. Shared loans may overlap. Exclusive loans require a mutable owner or exclusive parameter. A loan ends when that call completes, including evaluation of later arguments. Reborrow parameters explicitly. References cannot be stored or returned. In a borrow, mut immediately after & is a modifier.
 - Effects are explicit upper bounds. Omission means the empty set. Each call requires the entire declared set of its callee, even on an unreachable branch. Repeated and unknown effects are syntax errors. See [memory](../adr/0003-memory.md) and [capabilities](../adr/0005-capabilities.md).
-- Resource cleanup, I/O, permissions and execution of these extensions remain pending.
+- The single-module [resource probe](../adr/0003-memory.md) releases each remaining owner at scope exit, including domain failures and checked overflow. A successful replacement drops the previous live value. Moved values are released by the new owner. External I/O and permission enforcement remain pending.
 
 The checker verifies literal range but does not evaluate arithmetic, prove termination or check dynamic overflow. [Cart example](../../tests/compile-pass/cart.aion) · [Duplicate declaration](../../tests/compile-fail/duplicate.aion)
 
@@ -102,6 +102,8 @@ Use UTF-8 without BOM. Tokens use maximal matches. The words `module`, `pub`, `f
 `E-LEX-001` identifies an unsupported character, `002` an out-of-range number and `003` invalid UTF-8. `E-PARSE-001` indicates an expected token. Recovery inserts up to 16 missing statement terminators for analysis at a following let, return or closing brace. One further fatal error stops analysis. No source is rewritten.
 
 ## CLI
+
+- `aion probe FILE emit-resource` prints a checked Rust module for a trusted host. It accepts one import-free, effect-free AION file up to 32 KiB and 64 functions. Recursion and call graphs exceeding 4096 invocations per entry, counting both branches, produce E-RESOURCE-001. The host provides `aion::Resource<T>`. Public functions become `aion::aion_NAME<T>` returning Rust Result values. The command emits no code on validation failure. It does not run a compiler or program.
 
 - `aion test [DIR] --target TARGET [--json]` checks the locked [test vectors](../../examples/shared-cart/release-tests.json) in the reference interpreter. JSON success returns schema_version 1.0, scope reference, target and tests count.
 - `aion build [DIR] --profile release --target TARGET [--json]` runs the [local gate](../adr/0021-release-gate.md) on an isolated Linux x86_64 host. Success creates an unsigned candidate under `out/cli/TARGET/release/RUN` relative to DIR. JSON success returns the [report](../../schemas/release-report.schema.json). Both commands default to the current directory. Failures use diagnostic JSON 1.1.

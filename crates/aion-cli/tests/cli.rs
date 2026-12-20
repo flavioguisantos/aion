@@ -468,3 +468,59 @@ fn reject_linked_inputs_and_lock_destination() {
     symlink(other.0.join("src/main.aion"), file).unwrap();
     assert_eq!(p.check(".", 3)["diagnostics"][0]["file"], "src/main.aion");
 }
+
+#[test]
+fn resource_emission_is_checked_before_writing() {
+    let p = Project::new();
+    let args = ["probe", "module.aion", "emit-resource"];
+    p.put(
+        "module.aion",
+        include_str!("../../../tests/resources/cleanup.aion"),
+    );
+    let code = p.run(&args, 0).stdout;
+    assert_eq!(code, p.run(&args, 0).stdout);
+    assert!(
+        String::from_utf8(code)
+            .unwrap()
+            .contains("pub struct Resource<T>(pub T)")
+    );
+    for (src, error) in [
+        (
+            "fn f(a:Resource)->Resource{let b=a; return a;}",
+            "E-OWN-001",
+        ),
+        ("fn f(a:&Resource)->Resource{return a;}", "E-OWN-003"),
+        ("fn f()->i32 effects [network]{return 1;}", "E-RESOURCE-001"),
+        (
+            "fn f()->bool{return g();} fn g()->bool{return f();}",
+            "E-RESOURCE-001",
+        ),
+        ("import other::f; fn g()->bool{return f();}", "E-IMPORT-001"),
+        ("fn f()->i32{return 1;} #", "E-LEX-001"),
+    ] {
+        p.put("module.aion", &format!("module host; {src}"));
+        let out = p.run(&args, 1);
+        assert!(out.stdout.is_empty());
+        assert!(String::from_utf8(out.stderr).unwrap().contains(error));
+    }
+}
+
+#[test]
+fn resource_emission_limits_expansion() {
+    let p = Project::new();
+    let args = ["probe", "module.aion", "emit-resource"];
+    let mut src = String::from("module host; fn f0()->i32{return 1;}");
+    for i in 0..12 {
+        src.push_str(&format!("fn f{}()->i32{{return f{i}()+f{i}();}}", i + 1));
+    }
+    for program in [src, " ".repeat(32769)] {
+        p.put("module.aion", &program);
+        let out = p.run(&args, 1);
+        assert!(out.stdout.is_empty());
+        assert!(
+            String::from_utf8(out.stderr)
+                .unwrap()
+                .contains("E-RESOURCE-001")
+        );
+    }
+}

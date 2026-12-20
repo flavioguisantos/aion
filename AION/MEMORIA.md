@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 26 · 2026-12-20 · M3 parcial, E07 validada · [Registro 15](HISTORICO.md)**
+**Revisão 27 · 2026-12-20 · M3 experimental concluído · [Registro 16](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -8,7 +8,7 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 
 - Entregue na documentação — plano em 34 módulos, pesquisa organizada em nove notas e matriz inicial com 50 referências. [Índice](README.md).
 - Aprovado — pesquisa comparativa antes da gramática v0 e orquestrador opcional com nove papéis selecionados por tarefa no M5. [Decisões e tarefas](CONTROLE.md).
-- Em aberto — execução de recursos, permissões, concorrência, nome definitivo e licença.
+- Em aberto — recursos entre pacotes, permissões, concorrência, nome definitivo e licença.
 - [CLI 0.2.0](../README.md) em Rust 1.90.0. Verificação semântica por padrão (JSON 1.1), legado via --syntax-only (1.0). [Registro 7](HISTORICO.md) contém os comandos básicos.
 - P02–P04 concluídas. [50 fichas](design/FEATURE_COMPARISON_MATRIX.md) e [23 ferramentas em sete grupos](design/TOOL_COMPARISON.md) com validação documental. Experimentos e benchmarks pendentes.
 - **P05 concluída** — [12 decisões](design/V0_DECISIONS.md), [sintaxe 0.1](../docs/language/spec.md) delimitada e três testes novos. Nenhuma tarefa ativa.
@@ -16,8 +16,9 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E04 publicada em d7bc483** — M3 parcial. Movimentos, empréstimos e efeitos estáticos. 27 testes por host e CI aprovada no Windows e no Ubuntu. Se houver erro de certificado no push, consultar o registro 12.
 - **E05 publicada em d9e50ed** — [pacotes locais](../docs/adr/0007-package-integrity.md), imports públicos e lockfile. CI aprovada.
 - **E06 publicada em 64a821e** — [carrinho compartilhado](../examples/shared-cart/README.md) com perfis e adaptadores experimentais Linux e WASI. CI aprovada.
-- **E07 validada localmente** — [gate experimental](../docs/adr/0021-release-gate.md) com candidatos reproduzíveis no Ubuntu isolado e bloqueio de teste falho. 37 testes Windows e 39 Ubuntu. Registrar SHA e CI na próxima revisão conforme D12.
-- **Próxima tarefa E08** — testar liberação determinística de recursos e revisar aceite do M3 conforme [ADR-0003](../docs/adr/0003-memory.md) e [controle](CONTROLE.md).
+- **E07 publicada em 87d49bc** — [gate experimental](../docs/adr/0021-release-gate.md) com candidatos reproduzíveis no Ubuntu isolado e bloqueio de teste falho. CI aprovada.
+- **E08 validada localmente** — [M3 experimental concluído](plano/29_ROADMAP.md). Liberação determinística para módulo único com [host Rust](../docs/adr/0003-memory.md) em Linux e WASI. 39 testes Windows e 41 Ubuntu. Registrar SHA e CI na próxima revisão conforme D12.
+- **Próxima tarefa E09 · M4** — contrato HTTP, ciclo de vida e servidor mínimo hello-api com /healthz no Linux. Ver [controle](CONTROLE.md) e [§9](plano/09_CONTAINERS.md).
 
 ## Regra permanente D12 — commit e push por fase
 

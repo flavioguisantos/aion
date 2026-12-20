@@ -23,6 +23,17 @@ Os números identificam entregas. A coluna de dependências determina a ordem. M
 
 Não iniciar integrações dependentes de ABI ou IR instável. Definir o contrato de interoperabilidade e ciclo de vida antes de cada cliente. Admitir protótipos isolados para reduzir risco. Todo marco exige demonstração real, testes, documentação de limitações e ADRs atualizados.
 
+### Aceite experimental de M3 em 2026-12-20
+
+| Critério | Evidência |
+|---|---|
+| Posse, empréstimos, efeitos e uso após movimento | [Testes do verificador](../../crates/aion-syntax/tests/m3.rs) e [liberação determinística](../../docs/adr/0003-memory.md) |
+| Biblioteca e adaptadores | [Carrinho](../../examples/shared-cart/README.md) com 12 vetores e três erros distintos em Linux e WASI |
+| Pacotes locais, lockfile e imports incompatíveis | [Testes da CLI](../../crates/aion-cli/tests/cli.rs) com alterações, ciclos e dependência exclusiva de servidor |
+| Builds reproduzíveis e bloqueio com falha | [Validação de candidatos](../../tests/release_gate.py) e [limites da reprodução](../../docs/adr/0021-release-gate.md) |
+
+O aceite cobre o subconjunto experimental. O emissor de recursos exige um módulo único e um host Rust. A geração de candidatos continua limitada ao subconjunto escalar. Nenhum destino recebeu certificação.
+
 ## 29.1 Critérios de aceite adicionais
 
 **Web:** página real carregada em navegador, evento de clique, fetch para API, build de produção, fallback de reload e testes E2E.

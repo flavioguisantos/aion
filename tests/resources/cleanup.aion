@@ -1,0 +1,56 @@
+module cleanup;
+
+fn inspect(item: &Resource) -> bool { return true; }
+fn observe(item: &mut Resource) -> bool { return inspect(&item); }
+fn forward(item: Resource) -> Resource { return item; }
+fn consume(item: Resource, flag: bool) -> bool { return flag; }
+
+pub fn choose(a: Resource, b: Resource, first: bool) -> Resource {
+    var local = forward(a);
+    let ok = observe(&mut local);
+    if first { return local; } else { return b; }
+}
+
+pub fn replace(a: Resource, b: Resource, c: Resource) -> bool {
+    var slot = a;
+    slot = forward(b);
+    return consume(c, inspect(&slot));
+}
+
+pub fn restore(a: Resource, b: Resource) -> bool {
+    var slot = a;
+    let moved = slot;
+    slot = b;
+    return inspect(&moved);
+}
+
+pub fn finish(a: Resource, b: Resource, c: Resource) -> bool {
+    let x = a;
+    let y = c;
+    return true;
+}
+
+pub fn fail(a: Resource) -> bool {
+    reject inspect(&a) with STOP;
+    return false;
+}
+
+pub fn partial(a: Resource, b: Resource, c: Resource) -> bool {
+    return consume(forward(a), fail(b));
+}
+
+pub fn overflow(a: Resource, b: Resource, n: i32) -> i32 {
+    let held = b;
+    return n + 1;
+}
+
+fn rejected(item: Resource) -> Resource {
+    reject true with REPLACE;
+    return item;
+}
+
+pub fn failedReplacement(a: Resource, b: Resource) -> Resource {
+    var slot = a;
+    slot = rejected(b);
+    return slot;
+}

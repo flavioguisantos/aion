@@ -2,7 +2,7 @@
 
 Experimental static checker and CLI project generator. AION checks local packages, names, function calls, i32 and bool types, mutable variables and terminal branches without an AI service. A separate [portability experiment](examples/shared-cart/README.md) compiles a small pure subset via Rust for Linux and WASI. General-purpose build, run, registry access and target certification are pending.
 
-The experimental [M3 checker](docs/language/spec.md) tracks resource moves, call-scoped borrows and declared effects. Compare [a valid transfer](tests/compile-pass/transfer.aion) with [use after move](tests/compile-fail/moved.aion). These checks are static only.
+The experimental [M3 checker](docs/language/spec.md) tracks resource moves, call-scoped borrows and declared effects. Compare [a valid transfer](tests/compile-pass/transfer.aion) with [use after move](tests/compile-fail/moved.aion). The separate [resource probe](docs/adr/0003-memory.md) emits a Rust module with deterministic cleanup for host-supplied values. To inspect it, run `aion probe tests/resources/cleanup.aion emit-resource`.
 
 ## Try it
 

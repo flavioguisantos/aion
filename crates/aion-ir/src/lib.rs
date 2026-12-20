@@ -1,8 +1,10 @@
 //! Bounded scalar IR with checked arithmetic and experimental local package linking.
+mod resource;
 use aion_syntax::{
     Span,
     m1::{self, Exit, Expr, ExprKind, Statement, Type},
 };
+pub use resource::emit_resource_module;
 use std::{collections::BTreeMap, fmt::Write};
 
 #[derive(Clone, Debug)]

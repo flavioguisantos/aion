@@ -37,7 +37,8 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | E04 | Publicada · M3 parcial · Codex · 2026-12-20 | d7bc483, CI aprovada. Verificação estática de propriedade, empréstimos e efeitos concluída. 27 testes por host. Registros 11 e 12 |
 | E05 | Publicada · Codex · 2026-12-20 | d9e50ed, CI aprovada. Pacotes locais, imports públicos e aion.lock. 32 testes Windows, 33 Ubuntu. Registro 13 |
 | E06 | Publicada · Codex · 2026-12-20 | 64a821e, CI aprovada. [Biblioteca e adaptadores](../examples/shared-cart/README.md), 12 vetores em quatro builds. 36 testes Windows e 37 Ubuntu. Registro 14 |
-| E07 | Validada localmente · Codex · 2026-12-20 | [Candidatos reproduzíveis](../docs/adr/0021-release-gate.md) Linux/WASI. 37 testes Windows e 39 Ubuntu. Registro 15 |
-| E08 | Próxima · M3 | Validar liberação determinística conforme [ADR-0003](../docs/adr/0003-memory.md) e rever aceite do M3 antes do M4 |
+| E07 | Publicada · Codex · 2026-12-20 | 87d49bc, CI aprovada. [Candidatos reproduzíveis](../docs/adr/0021-release-gate.md) Linux/WASI. 37 testes Windows e 39 Ubuntu. Registro 15 |
+| E08 | M3 experimental concluído · Codex · 2026-12-20 | [Aceite](plano/29_ROADMAP.md), liberação determinística em Linux e WASI, 39 testes Windows e 41 Ubuntu. Registro 16 |
+| E09 | Próxima · M4 | Definir contrato HTTP, ciclo de vida do servidor e iniciar hello-api com /healthz no Linux. Ver [§9](plano/09_CONTAINERS.md) e §17.5 |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.
