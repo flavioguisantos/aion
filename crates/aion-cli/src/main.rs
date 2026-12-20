@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli|server|cart-server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server|cart-server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64 [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -282,6 +282,35 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         ["new", name] => create(name, "cli"),
+        ["package", "oci", rest @ ..] => {
+            let rest = rest.strip_suffix(&["--json"]).unwrap_or(rest);
+            let (dir, flags) = match rest {
+                [dir, flags @ ..] if !dir.starts_with('-') => (*dir, flags),
+                _ => (".", rest),
+            };
+            if !matches!(
+                flags,
+                ["--product", "server", "--arch", "amd64"]
+                    | ["--arch", "amd64", "--product", "server"]
+            ) {
+                return usage().emit(machine, true);
+            }
+            return match project::server::run(
+                Path::new(dir),
+                "linux-x86_64",
+                project::server::Mode::Oci,
+            ) {
+                Ok(report) => {
+                    if machine {
+                        println!("{report}");
+                    } else {
+                        eprintln!("Local OCI archive: {}", report["archive"].as_str().unwrap());
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(report) => report.emit(machine, true),
+            };
+        }
         ["sbom", rest @ ..] => {
             let rest = rest.strip_suffix(&["--json"]).unwrap_or(rest);
             let (dir, flags) = match rest {
@@ -369,7 +398,11 @@ fn main() -> ExitCode {
                     ["--target", target, "--profile", "dev"]
                     | ["--profile", "dev", "--target", target],
                 ) => {
-                    return match project::server::run(Path::new(dir), target, false) {
+                    return match project::server::run(
+                        Path::new(dir),
+                        target,
+                        project::server::Mode::Dev,
+                    ) {
                         Ok(summary) => {
                             if machine {
                                 println!("{summary}");

@@ -20,6 +20,7 @@ const RUNTIME_LOCK: &str = include_str!("../../../aion-server/Cargo.lock");
 const RUNTIME_LIB: &str = include_str!("../../../aion-server/src/lib.rs");
 const RUNTIME_WORKER: &str = include_str!("../../../aion-server/src/worker.rs");
 mod audit;
+mod oci;
 mod osv;
 pub(crate) mod sbom;
 mod smoke;
@@ -222,7 +223,14 @@ fn main() {{
     }
 }
 
-pub(crate) fn run(dir: &Path, target: &str, test: bool) -> Result<Value> {
+#[derive(PartialEq)]
+pub(crate) enum Mode {
+    Dev,
+    Test,
+    Oci,
+}
+
+pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
     let root = dir.canonicalize().map_err(|_| io(MANIFEST))?;
     let graph = resolve(&root, None)?;
     let server = graph
@@ -287,6 +295,18 @@ pub(crate) fn run(dir: &Path, target: &str, test: bool) -> Result<Value> {
         "--target-dir",
         "target",
     ]);
+    if mode == Mode::Oci {
+        cargo
+            .args(["--release", "--target", "x86_64-unknown-linux-gnu"])
+            .env("SOURCE_DATE_EPOCH", "0")
+            .env(
+                "RUSTFLAGS",
+                format!(
+                    "-C target-feature=+crt-static -C strip=symbols --remap-path-prefix={}=/aion",
+                    work.0.display()
+                ),
+            );
+    }
     cargo
         .env("RUSTUP_TOOLCHAIN", "1.90.0")
         .env("RUSTUP_AUTO_INSTALL", "0");
@@ -306,8 +326,21 @@ pub(crate) fn run(dir: &Path, target: &str, test: bool) -> Result<Value> {
     if !result.status.success() {
         return Err(failed());
     }
+    if mode == Mode::Oci {
+        let executable = work.0.join("server");
+        fs::copy(
+            work.0
+                .join("target/x86_64-unknown-linux-gnu/release/aion-server"),
+            &executable,
+        )
+        .map_err(|_| failed())?;
+        oci::check_static(&work.0)?;
+        let checks = smoke::exercise(&work.0, &executable, &server.capabilities)?;
+        let inventory = sbom::generate(&graph.lock, &runtime)?;
+        return oci::package(&root, &work.0, &id, &graph.lock, &inventory, &checks);
+    }
     let executable = work.0.join("target/debug/aion-server");
-    if test {
+    if mode == Mode::Test {
         let digest = hash(&fs::read(&executable).map_err(|_| io("server"))?);
         let checks = smoke::exercise(&work.0, &executable, &server.capabilities)?;
         return Ok(json!({

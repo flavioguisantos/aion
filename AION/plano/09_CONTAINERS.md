@@ -15,7 +15,7 @@
 
 ## Teste end-to-end obrigatório do M4
 
-E09 cobre os itens 1 e 2 em Linux x86_64 com o [adaptador HTTP](../../docs/adr/0010-http-lifecycle.md). O teste de encerramento ocorre em processo local. A validação em container e Kubernetes continua pendente.
+E09 cobre os itens 1 e 2 em Linux x86_64 com o [adaptador HTTP](../../docs/adr/0010-http-lifecycle.md). E16 gera o [arquivo OCI local](../../docs/adr/0016-server-sbom.md#e16-local-image) do item 4 e testa o item 5 com Docker na CI Ubuntu. A escuta permanece em loopback. Kubernetes continua pendente.
 
 E11 cobre a entrega repetida do M4 pelo [worker de cotação](../../docs/adr/0030-local-worker.md) em Linux GNU x86_64. Um processo por entrega, recibos privados locais, sem fila distribuída. O SIGTERM interrompe o worker e permite reenvio pelo chamador. A drenagem HTTP permanece independente.
 

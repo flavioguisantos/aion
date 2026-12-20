@@ -3,6 +3,9 @@
 [Índice](../README.md) · [Memória](../MEMORIA.md) · Planejamento
 
 ## 25.1 Compilação e imagem
+
+E16 implementa o [empacotamento local](../../docs/adr/0016-server-sbom.md#e16-local-image) em Linux GNU x86_64. A CLI gera diretamente uma camada com o binário estático e separa a compilação da imagem final. Dockerfile multi-stage, ARM64, assinatura e análise da imagem permanecem pendentes.
+
 - Linux `amd64` e `arm64`, cross-build quando toolchain suportar.
 - Multi-stage Dockerfile, binário minimizado, dependências runtime declaradas.
 - `scratch` somente quando binário e certificados/configurações permitirem; caso contrário distroless.

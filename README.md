@@ -35,6 +35,14 @@ aion test hello-api --target linux-x86_64 --json
 aion build hello-api --profile dev --target linux-x86_64 --json
 ```
 
+For an [unsigned local OCI archive](docs/adr/0016-server-sbom.md#e16-local-image), use the same isolated Linux host with static glibc development files, GNU readelf and GNU tar. Stop any process using the configured port first. Packaging starts the test server and checks its shutdown.
+
+```sh
+aion package oci hello-api --product server --arch amd64 --json
+```
+
+Find `image.tar`, `report.json` and `sbom.cdx.json` under `hello-api/out/server/linux-x86_64/oci/<run>/`. The archive contains just the static server in its filesystem. No registry or Docker daemon is needed for packaging.
+
 The [CycloneDX SBOM](docs/adr/0016-server-sbom.md) covers the locked AION and Cargo dependencies. Each server build writes `sbom.cdx.json` next to the executable and records its SHA-256 in `report.json`.
 
 The [offline audit](docs/adr/0031-server-audit.md) checks the project lock, permissions and runtime inventory. To [check for known vulnerabilities](docs/adr/0033-server-advisories.md), prepare a fresh local index with Python 3.11+ from the repository root. Use a new output path on each refresh.

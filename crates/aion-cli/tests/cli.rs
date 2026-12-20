@@ -143,6 +143,32 @@ fn server_template_requires_scoped_permissions_and_correct_probes() {
     p.run(&["new", "hello-api", "--template", "server"], 0);
     let dir = "hello-api";
     p.check(dir, 0);
+    let package = [
+        "package",
+        "oci",
+        dir,
+        "--product",
+        "server",
+        "--arch",
+        "amd64",
+        "--json",
+    ];
+    let code = || {
+        serde_json::from_slice::<Value>(&p.run(&package,1).stdout).unwrap()["diagnostics"][0]["code"].clone()
+    };
+    assert_eq!(code(), "E-LOCK-001");
+    p.run(
+        &[
+            "package",
+            "oci",
+            dir,
+            "--product",
+            "server",
+            "--arch",
+            "arm64",
+        ],
+        2,
+    );
     let args = ["test", dir, "--target", "linux-x86_64", "--json"];
     let diagnostic = || {
         serde_json::from_slice::<Value>(&p.run(&args, 1).stdout).unwrap()["diagnostics"][0]["code"]
@@ -156,6 +182,7 @@ fn server_template_requires_scoped_permissions_and_correct_probes() {
         target_env = "gnu"
     )) {
         assert_eq!(diagnostic(), "E-HOST-001");
+        assert_eq!(code(), "E-HOST-001");
     }
     p.run(&["test", dir, "--target", "wasm32-wasip1"], 1);
     assert!(!p.0.join(dir).join("out").exists());

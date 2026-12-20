@@ -45,7 +45,8 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | E12 | Publicada · M4 · Codex · 2026-12-20 | 9349e58, CI aprovada. [Auditoria offline](../docs/adr/0031-server-audit.md), permissões, lock e 33 dependências externas. Registro 20 |
 | E13 | Publicada · M4 · Codex · 2026-12-20 | 04a9ad8, CI aprovada. [Testes pela CLI](../docs/adr/0032-server-tests.md), cinco verificações por servidor. Registro 21 |
 | E14 | Publicada · M4 · Codex · 2026-12-20 | 1b6d542, CI aprovada. [Consulta OSV](../docs/adr/0033-server-advisories.md), serde_json 1.0.157. Registro 22 |
-| E15 | Validada localmente · M4 · Codex · 2026-12-20 | [SBOM CycloneDX](../docs/adr/0016-server-sbom.md) do servidor, validação de grafo, esquema e hashes. Registro 23 |
-| E16 | Próxima · M4 | Empacotamento OCI local do servidor Linux x86_64 sem compilador na imagem final conforme §9 e §25 |
+| E15 | Publicada · M4 · Codex · 2026-12-20 | 8de0c7b, CI aprovada. [SBOM CycloneDX](../docs/adr/0016-server-sbom.md) do servidor. Registro 23 |
+| E16 | Validada localmente · M4 · Codex · 2026-12-20 | [Empacotamento OCI](../docs/adr/0016-server-sbom.md#e16-local-image) Linux x86_64, camada única e dois arquivos idênticos. Docker na CI. Registro 24 |
+| E17 | Próxima · M4 | Estender servidor e empacotamento OCI para Linux ARM64 com validação em host compatível |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.

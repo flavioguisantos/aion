@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 34 · 2026-12-20 · M4 parcial, E15 validada · [Registro 23](HISTORICO.md)**
+**Revisão 35 · 2026-12-20 · M4 parcial, E16 validada · [Registro 24](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -24,8 +24,9 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E12 publicada em 9349e58** — [Auditoria offline](../docs/adr/0031-server-audit.md) do lock, permissões e 33 dependências externas do servidor. CI aprovada.
 - **E13 publicada em 04a9ad8** — [Testes do servidor pela CLI](../docs/adr/0032-server-tests.md) com cinco verificações e relatório JSON. CI aprovada.
 - **E14 publicada em 1b6d542** — [Consulta OSV](../docs/adr/0033-server-advisories.md) e atualização de serde_json para 1.0.157. CI aprovada.
-- **E15 validada localmente** — [SBOM CycloneDX](../docs/adr/0016-server-sbom.md) do servidor via CLI e build dev. 44 testes Windows e 48 Ubuntu, grafo dos dois locks e esquema 1.6 validados. Registrar SHA e CI na próxima revisão conforme D12.
-- **Próxima tarefa E16 · M4** — empacotamento OCI local do servidor Linux x86_64 sem compilador na imagem final. Ver [controle](CONTROLE.md), [§9](plano/09_CONTAINERS.md) e [§25](plano/25_OCI_KUBERNETES.md).
+- **E15 publicada em 8de0c7b** — [SBOM CycloneDX](../docs/adr/0016-server-sbom.md) do servidor. CI aprovada.
+- **E16 validada localmente** — [OCI Linux x86_64](../docs/adr/0016-server-sbom.md#e16-local-image) estático, dois builds idênticos. Amostra em target/e16. 44 testes Windows e 48 Ubuntu. Registrar SHA e CI, inclusive Docker, na próxima revisão conforme D12.
+- **Próxima tarefa E17 · M4** — servidor e empacotamento OCI Linux ARM64 com validação em host compatível. Ver [controle](CONTROLE.md), [§9](plano/09_CONTAINERS.md) e [§25](plano/25_OCI_KUBERNETES.md).
 
 ## Regra permanente D12 — commit e push por fase
 

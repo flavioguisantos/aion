@@ -375,7 +375,7 @@ pub(super) fn probe(dir: &Path, target: &str, action: &[&str]) -> Result<Report>
 pub(super) fn test(dir: &Path, target: &str) -> Result<Value> {
     let root = dir.canonicalize().map_err(|_| io("aion.toml"))?;
     if load(&root, None)?.server.is_some() {
-        server::run(&root, target, true)
+        server::run(&root, target, server::Mode::Test)
     } else {
         release::run(&root, target, false)
     }

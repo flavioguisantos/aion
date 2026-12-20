@@ -127,7 +127,7 @@ pub(super) fn output_parent(root: &Path, parts: [&str; 4]) -> Result<PathBuf> {
 
 // GNU timeout bounds tool and adapter execution. Only fixed tools and compiler-owned
 // paths are used. Use a trusted toolchain PATH inside an isolated, private workspace.
-fn tool(dir: &Path, bin: &str, args: &[&str]) -> Result<Vec<u8>> {
+pub(super) fn tool(dir: &Path, bin: &str, args: &[&str]) -> Result<Vec<u8>> {
     let output = Command::new("timeout")
         .args(["-k", "2", "30", bin])
         .args(args)
