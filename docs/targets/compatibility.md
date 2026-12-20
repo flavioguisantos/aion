@@ -8,6 +8,8 @@
 | wasm32-wasip1 | Same subset with Node 18.19.1 WASI preview 1 |
 | Other AION execution targets | Planned |
 
+M4 E09 supports a development-only [loopback HTTP server](../adr/0010-http-lifecycle.md) on Linux x86_64 GNU. The Windows CLI scaffolds and checks the project. Server compilation and execution require a Linux host.
+
 M3 E06 adds a locked CLI and core library on both experimental targets. [12 linked cart cases](../../examples/shared-cart/README.md) passed in four builds on Ubuntu. Windows ran the reference evaluator. No Windows artifact was generated.
 
 M3 E08 ran the [resource cleanup host](../../tests/resources/host.rs) on Linux and WASI with optimization levels 0 and 2. Linux additionally verified file descriptor closure. Windows type-checked the generated module. This evidence covers a single module with a Rust host.

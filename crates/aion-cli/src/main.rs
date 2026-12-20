@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -186,7 +186,7 @@ fn valid_name(name: &str) -> bool {
         && !matches!(name, "module" | "fn" | "pub" | "let" | "return" | "i32")
 }
 
-fn create(name: &str) -> Report {
+fn create(name: &str, server: bool) -> Report {
     let module = name.replace('-', "_");
     if !valid_name(name) {
         return Report::fail(
@@ -218,15 +218,20 @@ fn create(name: &str) -> Report {
     }
     let write = || -> std::io::Result<()> {
         fs::create_dir(dir.join("src"))?;
+        let (manifest, entry) = if server {
+            (
+                include_str!("../../../templates/server/aion.toml"),
+                include_str!("../../../templates/server/src/main.aion"),
+            )
+        } else {
+            (
+                include_str!("../../../templates/cli/aion.toml"),
+                include_str!("../../../templates/cli/src/main.aion"),
+            )
+        };
         for (path, data) in [
-            (
-                "aion.toml",
-                include_str!("../../../templates/cli/aion.toml").replace("hello", name),
-            ),
-            (
-                "src/main.aion",
-                include_str!("../../../templates/cli/src/main.aion").replace("hello", &module),
-            ),
+            ("aion.toml", manifest.replace("hello", name)),
+            ("src/main.aion", entry.replace("hello", &module)),
         ] {
             File::create_new(dir.join(path))?.write_all(data.as_bytes())?;
         }
@@ -258,7 +263,8 @@ fn main() -> ExitCode {
             println!("{HELP}");
             return ExitCode::SUCCESS;
         }
-        ["new", name] | ["new", name, "--template", "cli"] => create(name),
+        ["new", name] | ["new", name, "--template", "cli"] => create(name, false),
+        ["new", name, "--template", "server"] => create(name, true),
         [cmd @ ("test" | "build"), rest @ ..] if rest.iter().any(|s| *s != "--json") => {
             let (dir, opts) = match rest {
                 [path, opts @ ..] if !path.starts_with('-') => (*path, opts),
@@ -266,6 +272,26 @@ fn main() -> ExitCode {
             };
             let opts = opts.strip_suffix(&["--json"]).unwrap_or(opts);
             let target = match (*cmd, opts) {
+                (
+                    "build",
+                    ["--target", target, "--profile", "dev"]
+                    | ["--profile", "dev", "--target", target],
+                ) => {
+                    return match project::server::build(Path::new(dir), target) {
+                        Ok(summary) => {
+                            if machine {
+                                println!("{summary}");
+                            } else {
+                                eprintln!(
+                                    "Server executable: {}",
+                                    summary["artifact"].as_str().unwrap()
+                                );
+                            }
+                            ExitCode::SUCCESS
+                        }
+                        Err(report) => report.emit(machine, true),
+                    };
+                }
                 ("test", ["--target", target])
                 | (
                     "build",

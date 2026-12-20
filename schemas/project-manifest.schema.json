@@ -2,9 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AION local package subset",
   "oneOf": [
-    { "properties": { "project": { "properties": { "kind": { "const": "cli" } } }, "products": { "required": ["cli"] } } },
-    { "properties": { "project": { "properties": { "kind": { "const": "lib" } } }, "products": { "required": ["lib"] } } }
+    { "not": { "required": ["capabilities"] }, "properties": { "project": { "properties": { "kind": { "const": "cli" } } }, "products": { "required": ["cli"] } } },
+    { "not": { "required": ["capabilities"] }, "properties": { "project": { "properties": { "kind": { "const": "lib" } } }, "products": { "required": ["lib"] } } },
+    {
+      "required": ["capabilities"],
+      "properties": {
+        "project": { "properties": { "kind": { "const": "server" }, "profile": { "const": "std" } } },
+        "products": { "required": ["server"] },
+        "dependencies": { "maxProperties": 0 }
+      }
+    }
   ],
+  "$defs": { "probe": { "type": "string", "pattern": "^/[A-Za-z0-9_-]{1,63}$" } },
   "type": "object",
   "required": [
     "schema_version",
@@ -14,6 +23,20 @@
   ],
   "additionalProperties": false,
   "properties": {
+    "capabilities": {
+      "type": "object", "required": ["server"], "additionalProperties": false,
+      "properties": {
+        "server": {
+          "type": "object", "required": ["network_listen"], "additionalProperties": false,
+          "properties": {
+            "network_listen": {
+              "type": "array", "minItems": 1, "maxItems": 1,
+              "items": { "type": "string", "pattern": "^127[.]0[.]0[.]1:(0|[1-9][0-9]{0,4})$" }
+            }
+          }
+        }
+      }
+    },
     "dependencies": {
       "type": "object",
       "maxProperties": 63,
@@ -74,7 +97,7 @@
       "properties": {
         "profile": { "enum": ["core", "alloc", "std"] },
         "kind": {
-          "enum": ["cli", "lib"]
+          "enum": ["cli", "lib", "server"]
         }
       }
     },
@@ -83,6 +106,21 @@
       "maxProperties": 1,
       "additionalProperties": false,
       "properties": {
+        "server": {
+          "type": "object",
+          "required": ["kind","entry","targets","health_path","ready_path","startup_path","max_connections","grace_ms"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "server" },
+            "entry": { "const": "src/main.aion" },
+            "targets": { "const": ["linux-x86_64"] },
+            "health_path": { "$ref": "#/$defs/probe" },
+            "ready_path": { "$ref": "#/$defs/probe" },
+            "startup_path": { "$ref": "#/$defs/probe" },
+            "max_connections": { "type": "integer", "minimum": 1, "maximum": 256 },
+            "grace_ms": { "type": "integer", "minimum": 1, "maximum": 30000 }
+          }
+        },
         "lib": {
           "type": "object",
           "required": ["kind", "entry", "targets"],

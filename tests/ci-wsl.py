@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--m2", action="store_true", help="Run the trusted cart on ELF and WASI")
     parser.add_argument("--m3", action="store_true", help="Run M2 and the linked cart on ELF and WASI")
+    parser.add_argument("--m4", action="store_true", help="Run M2/M3 and local Linux HTTP checks")
     opts = parser.parse_args()
     if os.geteuid() == 0:
         raise SystemExit("Run Linux CI as an unprivileged user.")
@@ -26,18 +27,22 @@ def main():
         for name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"):
             shutil.copyfile(root / name, Path(tmp) / name)
         for name in ("crates", "templates", "tests", "schemas"):
-            shutil.copytree(root / name, Path(tmp) / name, symlinks=True)
+            shutil.copytree(root / name, Path(tmp) / name, symlinks=True, ignore=shutil.ignore_patterns("target","__pycache__"))
         shutil.copytree(root / "examples/shared-cart", Path(tmp) / "examples/shared-cart")
         subprocess.run(
             ["pwsh", "-NoProfile", "-File", "tests/ci.ps1"],
             cwd=tmp, env=env, check=True,
         )
-        if opts.m2 or opts.m3:
+        if opts.m2 or opts.m3 or opts.m4:
             subprocess.run(["python3", "tests/portability.py"], cwd=tmp, env=env, check=True)
-        if opts.m3:
+        if opts.m3 or opts.m4:
             subprocess.run(["python3", "tests/resource_cleanup.py"], cwd=tmp, env=env, check=True)
             subprocess.run(["python3", "tests/linked_cart.py"], cwd=tmp, env=env, check=True)
             subprocess.run(["python3", "tests/release_gate.py"], cwd=tmp, env=env, check=True)
+        if opts.m4:
+            for args in [["fmt","--all","--","--check"], ["clippy","--locked","--all-targets","--","-D","warnings"], ["test","--locked"]]:
+                subprocess.run(["cargo", *args], cwd=Path(tmp) / "crates/aion-server", env=env, check=True)
+            subprocess.run(["python3", "tests/server_http.py"], cwd=tmp, env=env, check=True)
 
 
 if __name__ == "__main__":

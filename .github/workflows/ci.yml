@@ -16,3 +16,11 @@ jobs:
           persist-credentials: false
       - shell: pwsh
         run: ./tests/ci.ps1
+      - name: Test the loopback HTTP adapter and server lifecycle
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cargo fmt --manifest-path crates/aion-server/Cargo.toml --all -- --check
+          cargo clippy --manifest-path crates/aion-server/Cargo.toml --locked --all-targets -- -D warnings
+          cargo test --manifest-path crates/aion-server/Cargo.toml --locked
+          python3 tests/server_http.py

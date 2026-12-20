@@ -1,0 +1,246 @@
+//! Compile a checked, locked AION health handler with the bundled HTTP adapter.
+use super::{
+    Result, errors, invalid, io,
+    release::{Stage, hash, output_parent},
+    resolve, verify_lock,
+};
+use aion_syntax::m1::{Module, Type};
+use serde_json::{Value, json};
+use std::{
+    fs,
+    path::Path,
+    process::Command,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+const TARGET: &str = "linux-x86_64";
+const MANIFEST: &str = "aion.toml";
+
+pub(super) struct Config {
+    port: u16,
+    paths: [String; 3],
+    grace: u64,
+    limit: u64,
+}
+
+pub(super) fn extract(doc: &mut Value) -> Result<Config> {
+    let bad = || {
+        invalid(
+            MANIFEST,
+            "E-SERVER-001",
+            "Invalid server target, probe paths or limits",
+        )
+    };
+    let denied = || {
+        invalid(
+            MANIFEST,
+            "E-CAPABILITY-001",
+            "Declare exactly one 127.0.0.1:PORT listener",
+        )
+    };
+    let caps = doc
+        .as_object_mut()
+        .ok_or_else(bad)?
+        .remove("capabilities")
+        .ok_or_else(denied)?;
+    let address = caps["server"]["network_listen"][0]
+        .as_str()
+        .ok_or_else(denied)?;
+    let port = address
+        .strip_prefix("127.0.0.1:")
+        .and_then(|s| s.parse::<u16>().ok())
+        .ok_or_else(denied)?;
+    if caps != json!({"server":{"network_listen":[format!("127.0.0.1:{port}")]}}) {
+        return Err(denied());
+    }
+    let product = doc
+        .get_mut("products")
+        .and_then(|p| p.get_mut("server"))
+        .and_then(Value::as_object_mut)
+        .ok_or_else(bad)?;
+    if product.get("targets") != Some(&json!([TARGET])) {
+        return Err(bad());
+    }
+    let mut path = |key: &str| -> Result<String> {
+        let value = product.remove(key).ok_or_else(bad)?;
+        let s = value.as_str().ok_or_else(bad)?;
+        if !(2..=64).contains(&s.len())
+            || !s.starts_with('/')
+            || !s[1..]
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        {
+            return Err(bad());
+        }
+        Ok(s.to_owned())
+    };
+    let paths = [
+        path("health_path")?,
+        path("ready_path")?,
+        path("startup_path")?,
+    ];
+    let grace = product
+        .remove("grace_ms")
+        .and_then(|v| v.as_u64())
+        .ok_or_else(bad)?;
+    let limit = product
+        .remove("max_connections")
+        .and_then(|v| v.as_u64())
+        .ok_or_else(bad)?;
+    if paths[0] == paths[1]
+        || paths[0] == paths[2]
+        || paths[1] == paths[2]
+        || !(1..=30000).contains(&grace)
+        || !(1..=256).contains(&limit)
+    {
+        return Err(bad());
+    }
+    Ok(Config {
+        port,
+        paths,
+        grace,
+        limit,
+    })
+}
+
+impl Config {
+    pub(super) fn emit(&self, module: &Module<'_>, source: &str) -> Result<String> {
+        if !module.functions.iter().any(|f| {
+            f.public && f.name.text == "health" && f.params.is_empty() && f.result == Type::Bool
+        }) {
+            return Err(invalid(
+                "src/main.aion",
+                "E-SERVER-002",
+                "Expected pub fn health() -> bool",
+            ));
+        }
+        let code =
+            aion_ir::emit_resource_module(source).map_err(|ds| errors("src/main.aion", ds))?;
+        let Self {
+            port,
+            paths,
+            grace,
+            limit,
+        } = self;
+        Ok(format!(
+            r#"{code}
+fn main() {{
+    let config=aion_server::Config{{port:{port},paths:{paths:?},grace_ms:{grace},max_connections:{limit}}};
+    if let Err(error)=aion_server::run(config,aion::aion_health::<()>) {{
+        eprintln!("{{{{\"event\":\"server_error\",\"kind\":\"{{:?}}\"}}}}",error.kind());
+        std::process::exit(1);
+    }}
+}}
+"#
+        ))
+    }
+}
+
+pub(crate) fn build(dir: &Path, target: &str) -> Result<Value> {
+    let root = dir.canonicalize().map_err(|_| io(MANIFEST))?;
+    let graph = resolve(&root, None)?;
+    let code = graph
+        .server_source
+        .as_ref()
+        .ok_or_else(|| invalid(MANIFEST, "E-SERVER-001", "Expected a server project"))?;
+    if target != TARGET {
+        return Err(invalid(
+            MANIFEST,
+            "E-TARGET-001",
+            "Server requires linux-x86_64",
+        ));
+    }
+    verify_lock(&root, &graph, false, true)?;
+    if !cfg!(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "gnu"
+    )) {
+        return Err(invalid(
+            MANIFEST,
+            "E-HOST-001",
+            "Use an isolated Linux x86_64 GNU host",
+        ));
+    }
+    let id = format!(
+        "{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| io("out"))?
+            .as_nanos()
+    );
+    // Never discover Cargo configuration or build scripts in the AION project.
+    let scratch = Path::new("/tmp").join(format!("aion-server-{id}"));
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(false);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(&scratch).map_err(|_| io("build"))?;
+    let work = Stage(scratch);
+    fs::create_dir(work.0.join("src")).map_err(|_| io("build"))?;
+    for (path, data) in [
+        (
+            "Cargo.toml",
+            include_str!("../../../aion-server/Cargo.toml"),
+        ),
+        (
+            "Cargo.lock",
+            include_str!("../../../aion-server/Cargo.lock"),
+        ),
+        (
+            "src/lib.rs",
+            include_str!("../../../aion-server/src/lib.rs"),
+        ),
+        ("src/main.rs", code.as_str()),
+    ] {
+        fs::write(work.0.join(path), data).map_err(|_| io(path))?;
+    }
+    let mut cargo = Command::new("timeout");
+    cargo.current_dir(&work.0).env_clear().args([
+        "-k",
+        "3",
+        "180",
+        "cargo",
+        "build",
+        "--locked",
+        "--offline",
+        "--target-dir",
+        "target",
+    ]);
+    cargo
+        .env("RUSTUP_TOOLCHAIN", "1.90.0")
+        .env("RUSTUP_AUTO_INSTALL", "0");
+    for key in ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME"] {
+        if let Some(value) = std::env::var_os(key) {
+            cargo.env(key, value);
+        }
+    }
+    let failed = || {
+        invalid(
+            MANIFEST,
+            "E-BUILD-001",
+            "Server compilation failed. Check the pinned Rust toolchain and offline runtime cache",
+        )
+    };
+    let result = cargo.output().map_err(|_| failed())?;
+    if !result.status.success() {
+        return Err(failed());
+    }
+    let parent = output_parent(&root, ["out", "server", TARGET, "dev"])?;
+    let tmp = parent.join(format!(".stage-{id}"));
+    fs::create_dir(&tmp).map_err(|_| io("out"))?;
+    let stage = Stage(tmp);
+    let bin = stage.0.join("server");
+    fs::copy(work.0.join("target/debug/aion-server"), &bin).map_err(|_| io("out"))?;
+    let bytes = fs::read(bin).map_err(|_| io("server"))?;
+    if !bytes.starts_with(b"\x7fELF") {
+        return Err(failed());
+    }
+    let report = json!({"schema_version":"1.0","profile":"dev","product":"server","target":target,
+        "artifact":format!("out/server/{TARGET}/dev/{id}/server"),"artifact_sha256":hash(&bytes),
+        "lock_sha256":hash(graph.lock.as_bytes()),"verified":false});
+    fs::write(stage.0.join("report.json"), format!("{report:#}\n")).map_err(|_| io("out"))?;
+    fs::rename(&stage.0, parent.join(id)).map_err(|_| io("out"))?;
+    Ok(report)
+}

@@ -1,4 +1,5 @@
 /target/
+/crates/aion-server/target/
 /examples/shared-cart/out/
 /.local-tools/
 __pycache__/

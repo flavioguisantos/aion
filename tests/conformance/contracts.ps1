@@ -18,6 +18,11 @@ try {
     if ($LASTEXITCODE) { throw "TOML parsing failed" }
     Assert-Contract project-manifest $manifest $true
     Assert-Contract project-manifest ($manifest.Replace('src/main.aion','../bad')) $false
+    $server = & $Python -c "import json,tomllib,sys; print(json.dumps(tomllib.load(open(sys.argv[1],'rb'))))" "$root/templates/server/aion.toml"
+    if ($LASTEXITCODE) { throw "Server TOML parsing failed" }
+    Assert-Contract project-manifest $server $true
+    Assert-Contract project-manifest ($server.Replace('127.0.0.1','0.0.0.0')) $false
+    Assert-Contract project-manifest ($server.Replace('linux-x86_64','wasm32-wasip1')) $false
     $cart = "$root/tests/projects/cart"
     $linked = "$root/examples/shared-cart"
     foreach ($path in "$cart/aion.toml", "$cart/packages/pricing/aion.toml", "$linked/aion.toml", "$linked/packages/pricing/aion.toml") {

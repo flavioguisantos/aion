@@ -9,6 +9,7 @@
 - [0007 Package integrity](0007-package-integrity.md) — Local M3 subset implemented
 - [0008 Target descriptors](0008-target-descriptors.md) — Proposed
 - [0009 Native and WebAssembly](0009-native-and-webassembly.md) — Proposed
+- [0010 HTTP adapter and lifecycle](0010-http-lifecycle.md) — Experimental Linux loopback server
 - [0021 Release gate](0021-release-gate.md) — Experimental local candidates
 - [0023 Library profiles and adapters](0023-library-profiles.md) — Experimental M3 subset
 - [0028 Single-module static analysis](0028-static-check.md) — Implemented in 0.2

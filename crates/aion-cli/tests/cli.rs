@@ -64,6 +64,77 @@ fn create_check_and_preserve_user_work() {
 }
 
 #[test]
+fn server_template_requires_scoped_permissions_and_correct_probes() {
+    let p = Project::new();
+    p.run(&["new", "hello-api", "--template", "server"], 0);
+    let dir = "hello-api";
+    p.check(dir, 0);
+    p.run(&["lock", dir], 0);
+    p.run(&["check", dir, "--locked"], 0);
+    p.run(&["new", dir, "--template", "server"], 2);
+    p.run(
+        &[
+            "build",
+            dir,
+            "--profile",
+            "release",
+            "--target",
+            "linux-x86_64",
+        ],
+        1,
+    );
+    p.run(
+        &[
+            "build",
+            dir,
+            "--profile",
+            "dev",
+            "--target",
+            "wasm32-wasip1",
+        ],
+        1,
+    );
+    let manifest = fs::read_to_string(p.0.join("hello-api/aion.toml")).unwrap();
+    for (old, new, code) in [
+        ("127.0.0.1", "0.0.0.0", "E-CAPABILITY-001"),
+        ("8080", "65536", "E-CAPABILITY-001"),
+        ("network_listen", "network_connect", "E-CAPABILITY-001"),
+        ("linux-x86_64", "wasm32-wasip1", "E-SERVER-001"),
+        ("/readyz", "/healthz", "E-SERVER-001"),
+        ("/healthz", "/bad/path", "E-SERVER-001"),
+        ("grace_ms = 2000", "grace_ms = 0", "E-SERVER-001"),
+        (
+            "max_connections = 32",
+            "max_connections = 257",
+            "E-SERVER-001",
+        ),
+    ] {
+        p.put("hello-api/aion.toml", &manifest.replace(old, new));
+        assert_eq!(p.check(dir, 1)["diagnostics"][0]["code"], code);
+    }
+    p.put(
+        "hello-api/aion.toml",
+        manifest.split("[capabilities").next().unwrap(),
+    );
+    assert_eq!(
+        p.check(dir, 1)["diagnostics"][0]["code"],
+        "E-CAPABILITY-001"
+    );
+    p.put("hello-api/aion.toml", &manifest);
+    p.put(
+        "hello-api/src/main.aion",
+        "module hello_api; pub fn health()->i32{return 200;}",
+    );
+    assert_eq!(p.check(dir, 1)["diagnostics"][0]["code"], "E-SERVER-002");
+    p.put(
+        "hello-api/src/main.aion",
+        "module hello_api; pub fn health()->bool{return false;}",
+    );
+    assert_eq!(p.check(dir, 1)["diagnostics"][0]["code"], "E-LOCK-001");
+    assert!(!p.0.join("hello-api/out").exists());
+}
+
+#[test]
 fn versioned_static_check_and_related_location() {
     let p = Project::new();
     let path = p.0.join("sample.aion");

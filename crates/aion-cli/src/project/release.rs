@@ -102,16 +102,16 @@ fn prepare(root: &Path, target: &str) -> Result<Inputs> {
     })
 }
 
-struct Stage(PathBuf);
+pub(super) struct Stage(pub(super) PathBuf);
 impl Drop for Stage {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
 
-fn output_parent(root: &Path, target: &str) -> Result<PathBuf> {
+pub(super) fn output_parent(root: &Path, parts: [&str; 4]) -> Result<PathBuf> {
     let mut path = root.to_owned();
-    for part in ["out", "cli", target, "release"] {
+    for part in parts {
         path.push(part);
         match fs::create_dir(&path) {
             Ok(()) => (),
@@ -216,7 +216,7 @@ pub(crate) fn run(dir: &Path, target: &str, build: bool) -> Result<Value> {
         "wasm32-wasip1" => ("wasm32-wasip1", true),
         _ => return Err(gate("E-TARGET-001", "Unsupported build target")),
     };
-    let parent = output_parent(&root, target)?;
+    let parent = output_parent(&root, ["out", "cli", target, "release"])?;
     let id = format!(
         "{}-{}",
         std::process::id(),

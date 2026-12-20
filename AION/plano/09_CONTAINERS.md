@@ -15,6 +15,8 @@
 
 ## Teste end-to-end obrigatório do M4
 
+E09 cobre os itens 1 e 2 em Linux x86_64 com o [adaptador HTTP](../../docs/adr/0010-http-lifecycle.md). O teste de encerramento ocorre em processo local. A validação em container e Kubernetes continua pendente.
+
 1. Codex cria projeto `hello-api` com `--template server`.
 2. Linguagem compila serviço mínimo que escuta HTTP (quando biblioteca de rede estiver disponível).
 3. CLI executa checks, testes e auditoria.

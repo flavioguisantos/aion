@@ -1,5 +1,6 @@
 //! Local workspace resolution. No registry, scripts, or code execution.
 pub(super) mod release;
+pub(super) mod server;
 use super::{LIMIT, Report, diagnostic};
 use aion_syntax::{check_with_dependencies, m1};
 use serde_json::{Value, json};
@@ -67,6 +68,7 @@ enum Profile {
 }
 
 struct Package {
+    server: Option<server::Config>,
     profile: Profile,
     cli: bool,
     name: String,
@@ -113,13 +115,21 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
             _ => return Err(bad()),
         },
     };
+    let server = if doc["project"]["kind"] == "server" {
+        if dependency.is_some() || !deps.is_empty() || profile != Profile::Std {
+            return Err(bad());
+        }
+        Some(server::extract(&mut doc)?)
+    } else {
+        None
+    };
     let name = doc["package"]["name"].as_str().ok_or_else(bad)?;
     if !super::valid_name(name) || dependency.is_some_and(|n| n != name) {
         return Err(bad());
     }
     let kind = doc["project"]["kind"].as_str().ok_or_else(bad)?;
     let entry = match kind {
-        "cli" if dependency.is_none() => "src/main.aion",
+        "cli" | "server" if dependency.is_none() => "src/main.aion",
         "lib" => "src/lib.aion",
         _ => return Err(bad()),
     };
@@ -147,6 +157,7 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
     let record = json!({"name":name,"version":"0.1.0","manifest":file,"entry":entry,
         "targets":targets,"dependencies":deps,"manifest_sha256":hash(&raw),"source_sha256":hash(&source)});
     Ok(Package {
+        server,
         profile,
         cli: kind == "cli",
         name: name.into(),
@@ -159,6 +170,7 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
 }
 
 struct Resolution {
+    server_source: Option<String>,
     tests: Option<String>,
     lock: String,
     required: bool,
@@ -257,6 +269,11 @@ fn resolve(root: &Path, target: Option<&str>) -> Result<Resolution> {
             return Err(invalid("aion.toml", "E-PACKAGE-003", "Dependency cycle"));
         }
     }
+    let server_source = packages[&name]
+        .server
+        .as_ref()
+        .map(|config| config.emit(&modules[name.as_str()], &packages[&name].source))
+        .transpose()?;
     let records: Vec<_> = packages.values().map(|p| &p.record).collect();
     let mut lock = json!({"lock_version":1,"root":name,"packages":records});
     let suite = root.join(release::SUITE);
@@ -276,6 +293,7 @@ fn resolve(root: &Path, target: Option<&str>) -> Result<Resolution> {
         None
     };
     Ok(Resolution {
+        server_source,
         tests,
         lock: format!("{lock:#}\n"),
         required: packages.len() > 1,

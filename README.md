@@ -20,6 +20,19 @@ cargo run --locked -p aion-cli -- probe examples/shared-cart --target wasm32-was
 
 The final command evaluates the [linked cart](examples/shared-cart/README.md) with the reference interpreter and prints `375`. The isolated Linux test suite separately compiles and runs both target adapters.
 
+### Local HTTP server
+
+On an isolated Linux x86_64 GNU host, use an unprivileged account with Rust 1.90.0, Cargo, GNU timeout and a native linker. From the repository root, prepare the pinned adapter cache once with `cargo fetch --locked --manifest-path crates/aion-server/Cargo.toml`. Then, with the built AION CLI on PATH, run:
+
+```sh
+aion new hello-api --template server
+aion check hello-api
+aion lock hello-api
+aion build hello-api --profile dev --target linux-x86_64 --json
+```
+
+Run the reported artifact relative to the project directory. The default [manifest](templates/server/aion.toml) permits only 127.0.0.1 on port 8080. Use `curl http://127.0.0.1:8080/healthz` in a second terminal. Ctrl+C or SIGTERM starts shutdown. See [the HTTP contract](docs/adr/0010-http-lifecycle.md) for limits. This development build is local and unsigned.
+
 The experimental [release gate](docs/adr/0021-release-gate.md) runs generated programs. Use it only with reviewed projects in an isolated Linux x86_64 environment. It creates unsigned local candidates for Linux and WASI. Distribution remains disabled.
 
 The [cart project](tests/projects/cart/aion.toml) imports a public function from [pricing](tests/projects/cart/packages/pricing/src/lib.aion). After reviewing intentional changes, run `aion lock tests/projects/cart` to refresh the [local lockfile](docs/adr/0007-package-integrity.md). Commit it alongside the manifests and sources.

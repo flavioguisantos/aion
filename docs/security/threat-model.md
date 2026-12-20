@@ -11,5 +11,6 @@
 | Resource emission | Host payload misuse or unintended destructor behavior | Prefix lexer-validated ASCII names, restrict labels, reject effects, imports and recursion, and forbid unsafe Rust in the generated module. The host controls payloads and destructors. Compile and run reviewed hosts only in isolation. |
 | Local release candidates | Generated code execution, forged results, output substitution | Use a dedicated isolated host with trusted tools and no secrets. Restrict the backend, run each build with timeouts, refuse redirected output directories and compare hashes. Reports do not authorize distribution. |
 | Future remote packages and agents | Privilege escalation or data leakage | No execution service is exposed. Require explicit permissions, isolation, quotas, review and approval before introducing one. |
+| HTTP development server | Listener exposure, slow connections and unintended build configuration | One explicit IPv4 loopback socket. Bound HTTP buffers, task count and connection duration. Reject root at runtime. Build the embedded locked Rust workspace offline with trusted host tools. Local clients can still access probes. No authentication or TLS. |
 
 Review these boundaries whenever a capability, dependency or input format changes.

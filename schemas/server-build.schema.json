@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Experimental Linux server development build",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "product", "target", "profile", "verified", "artifact", "artifact_sha256", "lock_sha256"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "product": { "const": "server" },
+    "target": { "const": "linux-x86_64" },
+    "profile": { "const": "dev" },
+    "verified": { "const": false },
+    "artifact": { "type": "string", "pattern": "^out/server/linux-x86_64/dev/[0-9]+-[0-9]+/server$" },
+    "artifact_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "lock_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}
