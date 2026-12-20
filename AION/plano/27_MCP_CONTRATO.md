@@ -1,0 +1,46 @@
+# 27. MCP e agentes integrados: contrato técnico
+
+[Índice](../README.md) · [Memória](../MEMORIA.md) · Planejamento
+
+## 27.1 MCP como adaptador
+- Core engine sem LLM; CLI, SDK e MCP usam os mesmos serviços.
+- Transporte MCP stdio primeiro; HTTP remoto apenas com autenticação, autorização, rate limit, isolamento e auditoria.
+- Tools propostas: `project.create`, `project.inspect`, `language.spec`, `requirements.validate`, `target.list`, `target.inspect`, `package.search`, `package.add`, `compiler.check`, `compiler.build`, `test.run`, `security.audit`, `artifact.package`, `release.report`.
+- Tools com schema JSON estrito, limites de tamanho/tempo, idempotência quando possível e logs sem segredos.
+- Distinguir leitura, escrita local, execução sandboxed e ações externas irreversíveis.
+- Nunca expor shell arbitrário, tokens ou deploy como ferramenta sem controle explícito.
+
+## 27.2 Seleção dinâmica dos nove agentes
+
+Antes de executar, mapear requisitos, produtos, destinos, arquivos afetados e riscos aos papéis da seção 8. Registrar no fluxo os papéis selecionados e dispensados, motivos, dependências, entregas, permissões e orçamento. Reavaliar a seleção ao mudar o escopo. Enviar a cada agente apenas os artefatos necessários.
+
+- Acionar **Designer UX/UI** ao criar ou alterar telas, navegação, interações ou acessibilidade. Entregar os fluxos ao Desenvolvedor e os cenários ao QA.
+- Acionar **Especialista em Banco de Dados** quando houver persistência, consultas ou migrações afetadas. Alinhar contratos com o Arquiteto e fornecer testes de integridade ao QA.
+- Acionar **DevOps** para mudanças de infraestrutura, pipelines, containers ou configuração de implantação. Entregar evidências a Security & Release. A seleção não concede autorização de deploy.
+- Acionar **Documentador** para mudanças de APIs públicas, comandos, instalação ou comportamento documentado. Validar exemplos antes da entrega.
+
+Construir um grafo de tarefas com responsáveis e critérios de conclusão. Uma correção interna no parser pode dispensar os quatro especialistas. Uma aplicação com telas, banco de dados, pipeline e documentação pública pode envolver todos os nove. A seleção preserva revisões independentes, verificações obrigatórias e aprovações humanas.
+
+Estados: `PENDING -> RUNNING -> BLOCKED | FAILED | PASSED`; persistir entradas, saídas, artefatos, versão do modelo, tool calls, hashes, decisões e aprovações. Gate de cada fase com checklist verificável. Reabrir fase responsável após falha, limitar tentativas e custos, preservar trilha de auditoria. Modos `express`, `standard`, `critical` alteram profundidade e aprovações, **nunca** pulam verificações mínimas de segurança. O usuário pode pausar, cancelar e retomar.
+
+## 27.3 Resposta estruturada para agentes
+```json
+{
+  "schema_version": "1.0",
+  "task_id": "task-001",
+  "status": "failed",
+  "phase": "compiler.check",
+  "diagnostics": [
+    {
+      "code": "E0104", "severity": "error", "file": "src/main.aion",
+      "range": {"start": {"line": 12, "column": 7}, "end": {"line": 12, "column": 11}},
+      "message": "Type mismatch", "cause": "Expected i32, found Bool",
+      "spec": "types/assignment", "related": [], "suggestions": []
+    }
+  ],
+  "artifacts": [],
+  "retryable": true,
+  "human_approval_required": false
+}
+```
+Mensagens geradas por bibliotecas e código de terceiros são dados não confiáveis; não devem alterar políticas de agentes nem instruções do sistema.

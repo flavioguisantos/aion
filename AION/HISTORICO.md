@@ -1,0 +1,83 @@
+# Histórico de trabalho
+
+[Memória atual](MEMORIA.md) · [Controle](CONTROLE.md)
+
+## Registro 1 · 2026-12-19 · P01
+
+- Origem — plano V2.1 e aprovações do usuário nesta conversa. SHA-256 do original preservado em UTF-8: `252C9EA078B33E350DF054A3181DC95F50056D230D199775915198C9316ADFAF`.
+- Entrega — instruções na raiz, índice, memória, controle, 34 módulos numerados e nove documentos de design. Referências ativas apontam para os módulos. A etapa M0.1 integra M0.
+- Verificação documental aprovada com Python 3.12 — 48 arquivos novos, 186 links relativos resolvidos, seções 0–33 e nove notas indexadas, IDs L01–L50 em sequência, blocos delimitados, JSON e TOML válidos e SHA-256 do original preservado. Links externos não foram revalidados.
+- Limites — a matriz organiza hipóteses. Estudos comparativos, validação de sintaxe AION e implementação permanecem em aberto.
+- Próxima tarefa — P02.
+
+Para novas entradas, acrescentar registro com data, ID, revisão, arquivos, decisões, verificações e resultados, pendências e próxima tarefa. Preservar registros anteriores.
+
+## Registro 2 · 2026-12-19 · E01 parcial e P02 concluída
+
+- D08 — usuário autorizou o início. Git local inicializado com `git init -b main`. Sem commit, remoto ou publicação. Rust 1.90.0 MSVC portátil e cache em `.local-tools/` ignorada. Componentes conferidos por SHA-256 contra o manifesto oficial. Sem alteração global do PATH.
+- Entregas — Cargo.toml, Cargo.lock, rust-toolchain.toml, .gitignore, crates/aion-{cli,syntax}, templates/cli, tests, schemas, .github/workflows/ci.yml, README, CONTRIBUTING, SECURITY e docs (arquitetura, ADRs 0001–0009, gramática experimental, ameaças, compatibilidade). Fichas L25/L31 e matriz atualizadas. Plano original preservado.
+- Ambiente — Rust ausente do PATH inicial. WSL indisponível na sandbox. Downloads autorizados após falha de DNS. `cargo fetch` concluído. A consulta opcional ao PyPI falhou. Contratos validados com Test-Json e tomllib locais, sem instalar pacote Python.
+- Verificação local em PowerShell com ferramentas portáteis e Cargo offline, a partir da raiz:
+
+```powershell
+$env:PATH="$PWD\.local-tools\bin;$env:PATH"
+$env:CARGO_HOME="$PWD\.local-tools\cargo"
+$env:CARGO_NET_OFFLINE='true'
+cargo fmt --all -- --check
+cargo build --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+./tests/conformance/contracts.ps1 -Python "$HOME\AppData\Roaming\uv\python\cpython-3.12.12-windows-x86_64-none\python.exe"
+.\target\debug\aion.exe check templates/cli/src/main.aion --json
+.\target\debug\aion.exe check tests/compile-fail/semicolon.aion --json
+```
+
+- Resultados — formato, build e lint aprovados. 8 testes Rust passaram, 0 falhas e 0 ignorados. Contratos positivos e negativos de manifesto, diagnóstico e target passaram. Exemplos retornaram 0 e 1 (erro esperado E-PARSE-001, linha 4, coluna 5).
+- Limites — apenas sintaxe. Gramática não congelada. Linux e CI remota não executados. Revisão de dependências e licença pendentes. Próxima tarefa P03.
+
+## Registro 3 · 2026-12-19 · Codex · D09 e P03
+
+- Pedido do usuário — manter registro contínuo de todo o trabalho. Regra D09 em `AGENTS.md`, `AION/MEMORIA.md` e `AION/CONTROLE.md`. Revisão 3 marcou início e revisão 4 encerrou P03.
+- A inspeção com `git status --short` mostrou `hello/` preexistente nesta etapa. Diretório preservado. O controle incluía Chapel (L35) e o protocolo citava Eiffel (L36). Incluídos ambos sem renumerar a matriz.
+- Pesquisa documental em fontes primárias. Criadas fichas L01, L26–L29, L35, L36 e L43 em `AION/design/evidencias/`, com fonte, limitação, alternativa e teste proposto. Atualizados `FEATURE_COMPARISON_MATRIX.md` e `LANGUAGE_RESEARCH.md`. Cinco propostas de adaptação, dois experimentos e um adiamento.
+- Validação local com Python 3.12, pathlib e re — 50 IDs únicos, dez fichas vinculadas com classificação correspondente, oito novas fichas com fonte e cenário, links relativos de AGENTS.md e AION resolvidos. Sem alterações de código, execução Rust ou benchmarks. Testes das hipóteses continuam pendentes.
+- Próxima tarefa P04 — iniciar por L02–L06. M0.1 e CI remota permanecem em aberto.
+
+## Registro 4 · 2026-12-19 · Codex · D10 concluída
+
+Preferência de alerta registrada em AGENTS.md, controle, histórico e memória. PowerShell confirmou que `[System.Media.SystemSounds]::Exclamation.GetType().FullName` retorna `System.Media.SystemSound`. Reprodução não testada, pois não há ação humana pendente. P04 permanece próxima.
+
+## Registro 5 · 2026-12-19 · Codex · P04
+
+Início após pedido do usuário. Inventário via Get-Content, Get-ChildItem e git status --short. Dez fichas existentes, 40 referências e sete grupos pendentes. Preservar hello/ e a implementação atual.
+
+Avanço · revisão 7. Context7 indisponível no catálogo da sessão. Consulta direta às especificações, manuais e repositórios dos projetos. Criadas fichas L02–L24, L30, L32–L34, L37–L42 e L44–L50 em AION/design/evidencias e vinculadas na matriz. Get-ChildItem confirmou 50 arquivos. Faltam consolidação dos grupos e validação documental.
+
+Conclusão · revisão 8. Criado design/TOOL_COMPARISON.md. Atualizados README, design/FEATURE_COMPARISON_MATRIX.md, design/LANGUAGE_RESEARCH.md, controle, histórico e memória da AION. Consolidadas propostas sobrepostas por decisão, preservando IDs e motivos de retorno dos sete itens adiados.
+
+Validação com Python 3.12, pathlib, re e collections — 50 IDs sequenciais vinculados a fichas com fonte, data, contraexemplo e classificação correspondente. Sete grupos com testes propostos, 23 ferramentas distintas e links relativos resolvidos. As referências externas foram pesquisadas, sem teste automatizado de disponibilidade de cada URL. Sem alteração de código, execução Rust ou benchmark. Próxima etapa P05.
+
+## Registro 6 · 2026-12-19 · Codex · P05
+
+Início após pedido do usuário. A regra anterior excluía conclusões sem intervenção, como P04. D10 revisada em AGENTS.md, controle e memória. Get-ChildItem confirmou o arquivo Windows Notify.wav. Escopo de P05 registrado no controle.
+
+Revisão 10. Criados AION/design/V0_DECISIONS.md e crates/aion-syntax/tests/v0.rs. Atualizados docs/language/spec.md, ADR-0002, índice de ADRs, AION/README.md, LANGUAGE_RESEARCH.md e plano §§4 e 13. Sem alteração no parser. Com o ambiente do registro 2, `cargo fmt --all -- --check` e `cargo test --locked --workspace --test v0` passaram (3 testes). Próxima ação: validar toda a suíte e os vínculos.
+
+Revisão 11. P05 e pesquisa documental M0.1 concluídas. No ambiente do registro 2, passaram `cargo fmt --all -- --check`, `cargo build --workspace --locked`, `cargo clippy --workspace --locked --all-targets -- -D warnings`, `cargo test --workspace --locked` (11 passaram, zero falhas ou ignorados) e contracts.ps1 com o mesmo Python 3.12. Conferência Python dos links locais, nove notas e 12 decisões com sete critérios passou. Sem benchmark ou execução em Linux. `git remote -v` sem resultado. Próxima ação: validar CI em ambiente autorizado. D10: SoundPlayer.PlaySync retornou sucesso com Windows Notify.wav. Audibilidade não verificada.
+
+## Registro 7 · 2026-12-19 · Codex · E01 e D10
+
+Teste inicial solicitado antes do trabalho. PlaySync com Windows Notify.wav fora da sandbox retornou normalmente, mas o usuário confirmou que não ouviu. Git sem remoto. Iniciada validação local da matriz de CI.
+
+Revisão 13. O usuário ouviu o segundo teste com Console.Beep e solicitou quatro alertas. Alteradas D10 e instruções na raiz. D11 autoriza Ubuntu isolado. Verificados SHA-256 da imagem oficial 24.04.5 e de cinco componentes Rust 1.90.0 para Linux. Importação com `wsl --import AION-Ubuntu-24.04 .local-tools/wsl-aion .local-tools/ubuntu-24.04.5-wsl-amd64.wsl --version 2`. A distribuição padrão permaneceu inalterada. Instalação fica em .local-tools, ignorada pelo Git. Não apagar a pasta enquanto a distribuição estiver registrada.
+
+Revisão 14. No Ubuntu da AION, usuário aionci, GCC, libc6-dev, xz-utils, PowerShell 7.7.1, Rust 1.90.0 no prefixo ~/rust-1.90 e cache Cargo offline. Pipeline comum em tests/ci.ps1 chamado por .github/workflows/ci.yml. Em tests/conformance/contracts.ps1, validar manualmente as saídas negativas e terminar pelo caso válido para não propagar o código 3 esperado ao shell da CI. Primeira execução local passou nos dois sistemas com 11 testes por ambiente. Criado tests/ci-wsl.py para repetir em diretório temporário.
+
+Revisão 15. Criado o vínculo ~/rust-1.90.0 para ~/rust-1.90 no usuário aionci. Segunda validação com os comandos abaixo, executados separadamente na raiz.
+
+```powershell
+$env:PATH="$PWD\.local-tools\bin;$env:PATH"; $env:CARGO_HOME="$PWD\.local-tools\cargo"; $env:CARGO_NET_OFFLINE='true'; pwsh -NoProfile -File tests/ci.ps1 -Python "$HOME\AppData\Roaming\uv\python\cpython-3.12.12-windows-x86_64-none\python.exe"
+wsl.exe -d AION-Ubuntu-24.04 -u aionci --exec python3 tests/ci-wsl.py
+```
+
+Ambos retornaram 0. Formatação, build travado, Clippy com avisos como erros, 11 testes Rust (zero falhas ou ignorados por sistema) e contratos de manifesto, alvo e diagnósticos aprovados. Atualizados CONTRIBUTING.md, docs/targets/compatibility.md e plano §16. Git check-ignore confirmou exclusão do disco WSL. Sem publicação ou execução no GitHub Actions. Próximo passo: obter destino remoto e autorização de envio para verificar os runners hospedados de M0. Nenhum programa AION foi executado.

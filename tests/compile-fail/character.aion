@@ -1,0 +1,1 @@
+module hello; pub fn main() -> i32 { return @; }

@@ -1,0 +1,24 @@
+# 9. Containers, Kubernetes e operação
+
+[Índice](../README.md) · [Memória](../MEMORIA.md) · Planejamento
+
+## Requisitos de runtime
+
+- Targets Linux `x86_64` e `aarch64`, com libc/ABI documentadas; binário estático quando tecnicamente viável.
+- Respeitar SIGTERM e período de graceful shutdown; health, readiness e startup probes configuráveis.
+- Não rodar como root; root filesystem read-only quando possível; capabilities Linux mínimas; seccomp e políticas de rede no cluster.
+- Logs stdout/stderr estruturados, métricas, tracing e propagation de contexto.
+- Limites de memória/CPU testados em cgroups; concorrência/backpressure configuráveis.
+- Imagens OCI mínimas, multi-stage, SBOM e assinatura em CI; não incluir toolchain no runtime.
+- Manifests Deployment/Service/ConfigMap/Secret references/requests/limits/probes; sem segredos embutidos.
+- Testes com Docker e cluster local (kind ou k3d) no pipeline apropriado.
+
+## Teste end-to-end obrigatório do M4
+
+1. Codex cria projeto `hello-api` com `--template server`.
+2. Linguagem compila serviço mínimo que escuta HTTP (quando biblioteca de rede estiver disponível).
+3. CLI executa checks, testes e auditoria.
+4. Toolchain gera imagem OCI sem compilador no runtime.
+5. Container inicia sem root, responde `/healthz` e encerra corretamente ao receber SIGTERM.
+6. Pod Kubernetes sobe em cluster local, readiness passa, logs são coletados e limites são respeitados.
+7. Pipeline guarda hashes, SBOM e relatório JSON. Não declarar essa etapa concluída antes de implementar rede/HTTP e infraestrutura correspondente.

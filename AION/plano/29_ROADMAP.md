@@ -1,0 +1,38 @@
+# 29. Roadmap expandido e dependências
+
+[Índice](../README.md) · [Memória](../MEMORIA.md) · Planejamento
+
+**M0.1** integra o M0. Antes de fechar a gramática v0, concluir a [pesquisa comparativa](../design/LANGUAGE_RESEARCH.md) e registrar as escolhas em [controle](../CONTROLE.md). A pesquisa pode ocorrer durante o planejamento.
+
+Os números identificam entregas. A coluna de dependências determina a ordem. M4, M6, M8, M9 e M10 compartilham M3 e podem evoluir separadamente quando os contratos usados estiverem estáveis. Priorizar M4 e M6 para demonstrar uma aplicação completa. M5 consome a toolchain e não bloqueia a linguagem.
+
+| Marco | Entrega e aceite mínimo | Depende de |
+|---|---|---|
+| M0 | Concluir M0.1 antes de fixar a gramática. Workspace Rust versionado, CI verde, escopo, ADRs 0001–0009, modelo de ameaças, schemas, gramática e CLI inicial | — |
+| M1 | Lexer, parser, AST, nomes, funções, variáveis, chamadas, tipos básicos e controle de fluxo mínimo. Pelo menos 20 casos válidos e 20 inválidos com diagnósticos estáveis e parser preparado para fuzzing | M0 |
+| M2 | IR tipada validada, executável Linux x86_64 e módulo WASI experimental. Executar a mesma função pura nos dois e comparar com a semântica de referência. Sem referências ou FFI arbitrárias | M1 |
+| M3 | Subconjunto de ownership e efeitos especificado e testado, biblioteca comum, adaptadores, pacotes locais e lockfile. Reproduzir build, rejeitar uso após move, imports incompatíveis e release com teste falho | M2 |
+| M4 | HTTP, worker, Linux x86_64 e ARM64, Docker/OCI e Kubernetes. Executar seção 9, testar entrega repetida de trabalho e API da seção 17.5 | M3 |
+| M5 | MCP stdio e nove agentes com seleção dinâmica, auditoria, recuperação de falhas e limites. Demonstrar o serviço da seção 9 e os cenários da seção 27.2, verificando seleção, entregas e permissões | M4 |
+| M6 | WASI com permissões testadas e front-end Wasm com DOM, evento e comunicação. Executar testes em navegador e rejeitar dependência exclusiva de servidor | M3 |
+| M7 | Dev server, build incremental, recarga completa, HMR limitado e UI web. Demonstrar edição, erro, recuperação e integração com API | M6 e M4 para integração |
+| M8 | Linux, Windows e macOS. Verificar CLI, servidor e desktop separadamente por arquitetura, com instalação e execução local | M3 |
+| M9 | Android, ponte JNI, APK e AAB. Verificar emulador e dispositivo, ciclo de vida e permissões | M3 e SDK Android |
+| M10 | iOS, ponte Swift, app e IPA. Verificar simulador, dispositivo, ciclo de vida e assinatura autorizada | M3 e ambiente Apple |
+| M11 | Registro público, SDKs maduros, auditoria e benchmarks. Reunir evidências do exemplo compartilhado e documentar lacunas de cada produto antes de distribuir | M4–M10 para demonstração completa |
+
+Não iniciar integrações dependentes de ABI ou IR instável. Definir o contrato de interoperabilidade e ciclo de vida antes de cada cliente. Admitir protótipos isolados para reduzir risco. Todo marco exige demonstração real, testes, documentação de limitações e ADRs atualizados.
+
+## 29.1 Critérios de aceite adicionais
+
+**Web:** página real carregada em navegador, evento de clique, fetch para API, build de produção, fallback de reload e testes E2E.
+
+**Desktop:** abrir janela, renderizar componente, usar recurso do SO, gerar executável e instalar em cada OS certificado.
+
+**Android:** APK instalável, Activity funcional, comunicação AION↔JNI, testes em emulador, AAB release validado.
+
+**iOS:** app abre no simulador/dispositivo, bridge funcional, assinatura válida e bundle verificável em runner macOS.
+
+**Kubernetes:** deploy em kind, readiness/liveness, 3 réplicas, graceful shutdown, logs e métricas, limites testados.
+
+**Agentes:** Codex cria projeto, gera código, corrige erro real de compilação, testa, audita e empacota com aprovação explícita para ações sensíveis.

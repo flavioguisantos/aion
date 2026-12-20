@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AION CLI template subset",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "package",
+    "project",
+    "products"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "package": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "edition"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "not": {
+            "enum": [
+              "module",
+              "pub",
+              "fn",
+              "let",
+              "return",
+              "i32"
+            ]
+          }
+        },
+        "version": {
+          "const": "0.1.0"
+        },
+        "edition": {
+          "const": "v0"
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "cli"
+        }
+      }
+    },
+    "products": {
+      "type": "object",
+      "required": [
+        "cli"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cli": {
+          "type": "object",
+          "required": [
+            "kind",
+            "entry",
+            "targets"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "cli"
+            },
+            "entry": {
+              "const": "src/main.aion"
+            },
+            "targets": {
+              "const": [
+                "linux-x86_64"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

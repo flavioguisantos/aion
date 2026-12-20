@@ -1,0 +1,16 @@
+[package]
+name = "aion-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "aion"
+path = "src/main.rs"
+
+[dependencies]
+aion-syntax = { path = "../aion-syntax" }
+serde_json = "=1.0.145"

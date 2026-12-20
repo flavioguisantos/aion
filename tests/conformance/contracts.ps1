@@ -1,0 +1,40 @@
+param([string]$Python = "python")
+$ErrorActionPreference = "Stop"
+# Negative fixtures intentionally return nonzero statuses, checked below.
+$PSNativeCommandUseErrorActionPreference = $false
+$root = (Resolve-Path "$PSScriptRoot/../..").Path
+$bin = Join-Path $root $(if ($IsWindows) { "target/debug/aion.exe" } else { "target/debug/aion" })
+function Assert-Contract([string]$Schema, [string]$Payload, [bool]$Valid) {
+    $accepted = Test-Json -Json $Payload -SchemaFile "$root/schemas/$Schema.schema.json" -ErrorAction SilentlyContinue
+    if ($accepted -ne $Valid) { throw "Unexpected $Schema result for $Payload" }
+}
+$work = Join-Path $root "target/contract-$([guid]::NewGuid())"
+New-Item -ItemType Directory -Path $work | Out-Null
+Push-Location $work
+try {
+    & $bin new hello
+    if ($LASTEXITCODE) { throw "new failed" }
+    $manifest = & $Python -c "import json,tomllib; print(json.dumps(tomllib.load(open('hello/aion.toml','rb'))))"
+    if ($LASTEXITCODE) { throw "TOML parsing failed" }
+    Assert-Contract project-manifest $manifest $true
+    Assert-Contract project-manifest ($manifest.Replace('src/main.aion','../bad')) $false
+    $target = Get-Content -Raw "$PSScriptRoot/target.json"
+    Assert-Contract target $target $true
+    Assert-Contract target ($target.Replace('planned','certified')) $false
+    # Finish with the successful invocation so the calling shell also sees exit 0.
+    foreach ($case in @('missing', "$root/tests/compile-fail/semicolon.aion", "$root/tests/compile-fail/character.aion", 'hello/src/main.aion')) {
+        $result = & $bin check $case --json
+        $expected = if ($case -eq 'missing') { 3 } elseif ($case -like 'hello/*') { 0 } else { 1 }
+        if ($LASTEXITCODE -ne $expected) { throw "Unexpected exit for $case" }
+        Assert-Contract diagnostic $result $true
+        Assert-Contract diagnostic ($result.Replace('"syntax"','"invalid"')) $false
+    }
+    Write-Output 'Manifest, target and diagnostic contracts passed'
+} finally {
+    Pop-Location
+    foreach ($path in 'hello/src/main.aion','hello/aion.toml','hello/src','hello') {
+        $item = Join-Path $work $path
+        if (Test-Path -LiteralPath $item) { Remove-Item -LiteralPath $item }
+    }
+    Remove-Item -LiteralPath $work
+}

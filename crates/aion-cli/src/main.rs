@@ -1,0 +1,235 @@
+use aion_syntax::{Diagnostic, Position};
+use serde_json::{Value, json};
+use std::{
+    env,
+    fs::{self, File},
+    io::{Read, Write},
+    path::Path,
+    process::ExitCode,
+};
+
+const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json]\nExperimental syntax only. No type checking or code execution.";
+const LIMIT: u64 = 1_048_576;
+
+struct Report {
+    status: u8,
+    diagnostics: Vec<Value>,
+}
+impl Report {
+    fn ok() -> Self {
+        Self {
+            status: 0,
+            diagnostics: vec![],
+        }
+    }
+    fn fail(status: u8, code: &str, file: Option<&str>, message: &str, hint: &str) -> Self {
+        Self {
+            status,
+            diagnostics: vec![json!({
+                "code":code,"severity":"error","file":file,"range":null,
+                "message":message,"cause":message,"suggestions":[{"description":hint}],
+                "spec":"docs/language/spec.md#cli"
+            })],
+        }
+    }
+    fn emit(self, machine: bool) -> ExitCode {
+        if machine {
+            println!(
+                "{}",
+                json!({"schema_version":"1.0","scope":"syntax","diagnostics":self.diagnostics})
+            );
+        } else if self.status == 0 {
+            eprintln!("OK");
+        } else {
+            for d in self.diagnostics {
+                let file = d["file"].as_str().unwrap_or("aion");
+                let loc = &d["range"]["start"];
+                let pos = if loc.is_null() {
+                    String::new()
+                } else {
+                    format!(":{}:{}", loc["line"], loc["column"])
+                };
+                eprintln!(
+                    "{file}{pos}: {}: {}. {}",
+                    d["code"].as_str().unwrap(),
+                    d["message"].as_str().unwrap(),
+                    d["suggestions"][0]["description"].as_str().unwrap()
+                );
+            }
+        }
+        ExitCode::from(self.status)
+    }
+}
+
+fn diagnostic(file: &str, d: Diagnostic) -> Value {
+    let pos = |p: Position| json!({"line":p.line,"column":p.column});
+    let cause = match d.code {
+        "E-LEX-001" => "Character outside the experimental token set",
+        "E-LEX-002" => "Decimal literal outside the supported range",
+        _ => "Input does not match the experimental grammar",
+    };
+    json!({"code":d.code,"severity":"error","file":file,
+        "range":{"start":pos(d.span.start),"end":pos(d.span.end)},
+        "message":d.message,"cause":cause,"suggestions":[{"description":d.suggestion}],
+        "spec":"docs/language/spec.md#grammar"})
+}
+
+fn check(path: &str) -> Report {
+    let p = Path::new(path);
+    let cwd = env::current_dir().ok();
+    let file = cwd
+        .as_ref()
+        .and_then(|root| p.strip_prefix(root).ok())
+        .unwrap_or_else(|| {
+            if p.is_absolute() {
+                Path::new(p.file_name().unwrap_or_default())
+            } else {
+                p
+            }
+        });
+    let name = file.to_string_lossy().replace('\\', "/");
+    let fail = |msg: &str| {
+        Report::fail(
+            3,
+            "E-IO-001",
+            Some(&name),
+            msg,
+            "Provide a readable regular file",
+        )
+    };
+    if !p.is_file() {
+        return fail("Source is missing or not a regular file");
+    }
+    let mut bytes = Vec::new();
+    if File::open(p)
+        .and_then(|f| f.take(LIMIT + 1).read_to_end(&mut bytes))
+        .is_err()
+    {
+        return fail("Cannot read source");
+    }
+    if bytes.len() as u64 > LIMIT {
+        return Report::fail(
+            4,
+            "E-LIMIT-001",
+            Some(&name),
+            "Source exceeds 1 MiB",
+            "Split the source into smaller files",
+        );
+    }
+    let Ok(source) = std::str::from_utf8(&bytes) else {
+        return Report::fail(
+            1,
+            "E-LEX-003",
+            Some(&name),
+            "Invalid UTF-8",
+            "Save the source as UTF-8",
+        );
+    };
+    match aion_syntax::parse(source) {
+        Ok(_) => Report::ok(),
+        Err(errors) => Report {
+            status: 1,
+            diagnostics: errors.into_iter().map(|d| diagnostic(&name, d)).collect(),
+        },
+    }
+}
+
+fn create(name: &str) -> Report {
+    let module = name.replace('-', "_");
+    if name.len() > 64
+        || !name.starts_with(|c: char| c.is_ascii_alphabetic())
+        || !module
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'_')
+        || matches!(name, "module" | "fn" | "pub" | "let" | "return" | "i32")
+    {
+        return Report::fail(
+            2,
+            "E-NAME-001",
+            None,
+            "Invalid project name",
+            "Start with an ASCII letter and use up to 64 letters, digits, hyphens or underscores; avoid keywords",
+        );
+    }
+    let dir = Path::new(name);
+    if let Err(e) = fs::create_dir(dir) {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            return Report::fail(
+                2,
+                "E-NEW-001",
+                Some(name),
+                "Destination already exists",
+                "Choose an unused project name",
+            );
+        }
+        return Report::fail(
+            3,
+            "E-IO-002",
+            Some(name),
+            "Cannot create directory",
+            "Check permissions and project name",
+        );
+    }
+    let write = || -> std::io::Result<()> {
+        fs::create_dir(dir.join("src"))?;
+        for (path, data) in [
+            (
+                "aion.toml",
+                include_str!("../../../templates/cli/aion.toml").replace("hello", name),
+            ),
+            (
+                "src/main.aion",
+                include_str!("../../../templates/cli/src/main.aion").replace("hello", &module),
+            ),
+        ] {
+            File::create_new(dir.join(path))?.write_all(data.as_bytes())?;
+        }
+        Ok(())
+    };
+    if write().is_err() {
+        return Report::fail(
+            3,
+            "E-IO-002",
+            Some(name),
+            "Incomplete project",
+            "Inspect the newly created directory before retrying",
+        );
+    }
+    Report::ok()
+}
+
+fn main() -> ExitCode {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let machine = args.iter().any(|s| s == "--json");
+    let usage = || Report::fail(2, "E-USAGE-001", None, "Invalid arguments", HELP);
+    let Some(args) = args.iter().map(|s| s.to_str()).collect::<Option<Vec<_>>>() else {
+        return usage().emit(machine);
+    };
+    let report = match args.as_slice() {
+        [] | ["--help"] | ["-h"] => {
+            println!("{HELP}");
+            return ExitCode::SUCCESS;
+        }
+        ["new", name] | ["new", name, "--template", "cli"] => create(name),
+        ["check", path] | ["check", path, "--json"] | ["check", "--json", path]
+            if !path.starts_with('-') =>
+        {
+            check(path)
+        }
+        ["new", _, "--template", _]
+        | [
+            "build" | "run" | "dev" | "test" | "audit" | "fmt" | "lint" | "package" | "mcp"
+            | "doctor" | "targets" | "add" | "publish" | "explain" | "fuzz" | "remove" | "update"
+            | "tree" | "vendor",
+            ..,
+        ] => Report::fail(
+            3,
+            "NOT_IMPLEMENTED",
+            None,
+            "Unavailable in 0.1.0",
+            "See milestones M1–M11 in AION/plano/29_ROADMAP.md",
+        ),
+        _ => usage(),
+    };
+    report.emit(machine)
+}

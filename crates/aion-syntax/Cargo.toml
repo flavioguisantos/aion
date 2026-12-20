@@ -1,0 +1,11 @@
+[package]
+name = "aion-syntax"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"

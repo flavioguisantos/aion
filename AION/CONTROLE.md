@@ -1,0 +1,35 @@
+# Controle de decisões e entregas
+
+[Memória](MEMORIA.md) · [Histórico](HISTORICO.md) · [Marcos e dependências](plano/29_ROADMAP.md)
+
+## Decisões de planejamento
+
+| ID | Estado | Escopo e origem |
+|---|---|---|
+| D01 | Diretriz do usuário | Portabilidade como objetivo central. [Destinos e prova compartilhada](plano/17_TARGETS.md) |
+| D02 | Aprovado pelo usuário | [Nove agentes](plano/08_AGENTES.md) selecionados [por tarefa](plano/27_MCP_CONTRATO.md) no M5 |
+| D03 | Aprovado pelo usuário | Pesquisa comparativa M0.1 antes da gramática, matriz, nove notas e cinco classificações |
+| D04 | Aprovado pelo usuário | Material modular e memória persistida na raiz do projeto |
+| D05 | Proposta técnica | Rust para toolchain, IR própria, Linux e WASI em M2. Formalizar [ADRs iniciais](plano/13_BACKLOG.md) |
+| D06 | Parcial · P05 | [Sintaxe 0.1 delimitada](design/V0_DECISIONS.md). Tipagem, ownership, efeitos, concorrência e desenho da UI seguem em evolução |
+| D07 | Pendente | Escolha de licença pelo mantenedor e validação do nome antes de divulgação |
+| D08 | Autorizado pelo usuário | Iniciar E01 localmente, mantendo a gramática experimental durante M0.1 |
+| D09 | Regra permanente do usuário | Registrar todo trabalho do projeto desde o início, a cada avanço, pausa e encerramento, conforme a [memória](MEMORIA.md) |
+| D10 | Regra permanente revisada | Quatro toques de alerta via console do Windows ao concluir cada tarefa ou ao pausar por bloqueio que exija intervenção |
+| D11 | Autorizado pelo usuário | Ubuntu 24.04 isolado no WSL, com ferramentas apenas nessa distribuição para validação Linux |
+
+As aprovações D01–D04 tratam da direção e da documentação. Registrar novas decisões com ID, origem e escopo. Em caso de substituição, referenciar o ID anterior. Os [27 assuntos de ADR](plano/30_ADR_BACKLOG.md) começam na [seção 13](plano/13_BACKLOG.md) e já têm [nove registros iniciais](../docs/adr/README.md).
+
+## Quadro de tarefas
+
+| ID | Estado | Entrega e critério de conclusão |
+|---|---|---|
+| P01 | Concluída | Estrutura modular, índice, memória e matriz inicial. Ver [registro 1](HISTORICO.md) |
+| P02 | Concluída · [Ruby](design/evidencias/L25.md) e [Crystal](design/evidencias/L31.md) | Fichas L25 e L31 com fonte, limitação, comparação e classificação fundamentada |
+| P03 | Concluída · Codex · 2026-12-19 | [Oito fichas e síntese](design/LANGUAGE_RESEARCH.md) para L01, L26–L29, L35, L36 e L43. Registro 3 |
+| P04 | Concluída · Codex · 2026-12-19 | [50 fichas e síntese](design/LANGUAGE_RESEARCH.md), [23 ferramentas em sete grupos](design/TOOL_COMPARISON.md), sobreposições consolidadas e adiamentos justificados. Registro 5 |
+| P05 | Concluída · Codex · 2026-12-19 | [Revisão de v0](design/V0_DECISIONS.md), especificação, ADR-0002 e testes de compatibilidade. M0.1 documental concluído. Registro 6 |
+| E01 | Validação local concluída · Codex · 2026-12-19 | Windows e Ubuntu passaram duas vezes. [Registro 7](HISTORICO.md). CI remota pendente de repositório e autorização de envio |
+| E02 | Futuro | Concluir M1 e avançar por dependências de M2 a M11 com evidência por marco |
+
+Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.

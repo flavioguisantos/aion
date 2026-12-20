@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Experimental target descriptor subset",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "target_id",
+    "target_triple",
+    "host_constraints",
+    "sdk_requirements",
+    "capabilities_supported",
+    "status"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "target_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_triple": {
+      "type": "string",
+      "minLength": 1
+    },
+    "host_constraints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "sdk_requirements": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "capabilities_supported": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "status": {
+      "enum": [
+        "planned",
+        "experimental"
+      ]
+    }
+  }
+}
