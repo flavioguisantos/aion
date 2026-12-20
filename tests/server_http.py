@@ -73,6 +73,18 @@ def request(address, path, expected, method="GET"):
         conn.close()
 
 
+def test_server(project, lock_hash):
+    data = cli("test", project, "--target", "linux-x86_64", "--json")
+    report = json.loads(data)
+    check(report["lock_sha256"] == lock_hash and not (project / "out").exists(), report)
+    with tempfile.NamedTemporaryFile() as output:
+        output.write(data)
+        output.flush()
+        subprocess.run(["pwsh", "-NoProfile", "-File", "tests/conformance/release.ps1",
+                        output.name, "server-test"], check=True, timeout=30)
+    print("CLI server tests passed", project.name, flush=True)
+
+
 def build(project):
     cli("lock", project)
     cli("check", project, "--locked")
@@ -80,6 +92,8 @@ def build(project):
     check(audit["packages"] == json.loads((project / "aion.lock").read_text())["packages"], audit)
     check(audit["capabilities"]["worker_store"] == ("receipts" if project.name == "shop" else None), audit)
     check(audit["verified"] is False and audit["vulnerability_scan"] == "not_run", audit)
+    if not (project / "out").exists():
+        test_server(project, audit["lock_sha256"])
     report = json.loads(cli("build", project, "--profile", "dev", "--target", "linux-x86_64", "--json"))
     binary = project / report["artifact"]
     check(audit["lock_sha256"] == report["lock_sha256"], report)
@@ -293,6 +307,15 @@ def main():
             request(address, "/startupz", 200)
             proc.send_signal(signal.SIGINT)
             event(proc, "draining")
+        failed = subprocess.run([Path("target/debug/aion").resolve(), "test", project, "--target",
+                                 "linux-x86_64", "--json"], capture_output=True, timeout=220)
+        check(failed.returncode == 1 and not failed.stderr, failed)
+        diagnostic = json.loads(failed.stdout)["diagnostics"][0]
+        check(diagnostic["code"] == "E-SERVER-004" and "health" in diagnostic["message"], diagnostic)
+        with socket.socket() as released:
+            released.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            released.bind(("127.0.0.1", port))
+        print("Unhealthy handler blocked and listener released", flush=True)
         print("AION health change, custom path and SIGINT passed", flush=True)
 
 

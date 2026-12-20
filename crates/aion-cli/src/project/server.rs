@@ -18,6 +18,7 @@ const MANIFEST: &str = "aion.toml";
 const RUNTIME_MANIFEST: &str = include_str!("../../../aion-server/Cargo.toml");
 const RUNTIME_LOCK: &str = include_str!("../../../aion-server/Cargo.lock");
 mod audit;
+mod smoke;
 pub(crate) use audit::audit;
 
 pub(super) struct Checked {
@@ -217,7 +218,7 @@ fn main() {{
     }
 }
 
-pub(crate) fn build(dir: &Path, target: &str) -> Result<Value> {
+pub(crate) fn run(dir: &Path, target: &str, test: bool) -> Result<Value> {
     let root = dir.canonicalize().map_err(|_| io(MANIFEST))?;
     let graph = resolve(&root, None)?;
     let server = graph
@@ -307,12 +308,22 @@ pub(crate) fn build(dir: &Path, target: &str) -> Result<Value> {
     if !result.status.success() {
         return Err(failed());
     }
+    let executable = work.0.join("target/debug/aion-server");
+    if test {
+        let digest = hash(&fs::read(&executable).map_err(|_| io("server"))?);
+        let checks = smoke::exercise(&work.0, &executable, &server.capabilities)?;
+        return Ok(json!({
+            "schema_version":"1.0","scope":"server","target":target,"verified":false,
+            "tests":checks.len(),"passed":checks,"artifact_sha256":digest,
+            "lock_sha256":hash(graph.lock.as_bytes())
+        }));
+    }
     let parent = output_parent(&root, ["out", "server", TARGET, "dev"])?;
     let tmp = parent.join(format!(".stage-{id}"));
     fs::create_dir(&tmp).map_err(|_| io("out"))?;
     let stage = Stage(tmp);
     let bin = stage.0.join("server");
-    fs::copy(work.0.join("target/debug/aion-server"), &bin).map_err(|_| io("out"))?;
+    fs::copy(executable, &bin).map_err(|_| io("out"))?;
     let bytes = fs::read(bin).map_err(|_| io("server"))?;
     if !bytes.starts_with(b"\x7fELF") {
         return Err(failed());

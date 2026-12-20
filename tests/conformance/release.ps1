@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Report, [ValidateSet("release-report","server-build")][string]$SchemaName = "release-report")
+param([Parameter(Mandatory)][string]$Report, [ValidateSet("release-report","server-build","server-test")][string]$SchemaName = "release-report")
 $ErrorActionPreference = "Stop"
 $schema = "$PSScriptRoot/../../schemas/$SchemaName.schema.json"
 $data = Get-Content -LiteralPath $Report -Raw

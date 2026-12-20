@@ -326,7 +326,7 @@ fn main() -> ExitCode {
                     ["--target", target, "--profile", "dev"]
                     | ["--profile", "dev", "--target", target],
                 ) => {
-                    return match project::server::build(Path::new(dir), target) {
+                    return match project::server::run(Path::new(dir), target, false) {
                         Ok(summary) => {
                             if machine {
                                 println!("{summary}");
@@ -349,12 +349,19 @@ fn main() -> ExitCode {
                 ) => target,
                 _ => return usage().emit(machine, true),
             };
-            return match project::release::run(Path::new(dir), target, *cmd == "build") {
+            let result = if *cmd == "test" {
+                project::test(Path::new(dir), target)
+            } else {
+                project::release::run(Path::new(dir), target, true)
+            };
+            return match result {
                 Ok(summary) => {
                     if machine {
                         println!("{summary}");
                     } else if let Some(path) = summary["directory"].as_str() {
                         eprintln!("Unsigned candidate: {path}");
+                    } else if summary["scope"] == "server" {
+                        eprintln!("{} server tests passed", summary["tests"]);
                     } else {
                         eprintln!("{} reference tests passed", summary["tests"]);
                     }

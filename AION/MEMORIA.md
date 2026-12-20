@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 31 · 2026-12-20 · M4 parcial, E12 validada · [Registro 20](HISTORICO.md)**
+**Revisão 32 · 2026-12-20 · M4 parcial, E13 validada · [Registro 21](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -21,8 +21,9 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E09 publicada em 640df3a** — [Servidor HTTP de desenvolvimento](../docs/adr/0010-http-lifecycle.md) local no Linux GNU x86_64. CI aprovada.
 - **E10 publicada em dcd7ea3** — [Cotação HTTP](../docs/adr/0024-cart-contract.md) e pricing compartilhado. CI aprovada.
 - **E11 publicada em c1d7e58** — [Worker de cotação](../docs/adr/0030-local-worker.md) com reenvio idempotente. CI aprovada.
-- **E12 validada localmente** — [Auditoria offline](../docs/adr/0031-server-audit.md) do lock, permissões e 33 dependências externas do servidor. 43 testes Windows e 47 Ubuntu. Consulta de vulnerabilidades pendente. Registrar SHA e CI na próxima revisão conforme D12.
-- **Próxima tarefa E13 · M4** — testes do servidor pela CLI e relatório JSON conforme [§9](plano/09_CONTAINERS.md), item 3. Ver [controle](CONTROLE.md).
+- **E12 publicada em 9349e58** — [Auditoria offline](../docs/adr/0031-server-audit.md) do lock, permissões e 33 dependências externas do servidor. CI aprovada.
+- **E13 validada localmente** — [Testes do servidor pela CLI](../docs/adr/0032-server-tests.md) com cinco verificações e relatório JSON. 43 testes Windows, 47 Ubuntu e integração dos dois templates. Registrar SHA e CI na próxima revisão conforme D12.
+- **Próxima tarefa E14 · M4** — integrar consulta a vulnerabilidades conhecidas das dependências do servidor à auditoria. Ver [controle](CONTROLE.md) e [§9](plano/09_CONTAINERS.md).
 
 ## Regra permanente D12 — commit e push por fase
 

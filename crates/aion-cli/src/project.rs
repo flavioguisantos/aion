@@ -372,6 +372,15 @@ pub(super) fn probe(dir: &Path, target: &str, action: &[&str]) -> Result<Report>
     Ok(Report::ok())
 }
 
+pub(super) fn test(dir: &Path, target: &str) -> Result<Value> {
+    let root = dir.canonicalize().map_err(|_| io("aion.toml"))?;
+    if load(&root, None)?.server.is_some() {
+        server::run(&root, target, true)
+    } else {
+        release::run(&root, target, false)
+    }
+}
+
 fn verify_lock(root: &Path, graph: &Resolution, write: bool, locked: bool) -> Result<()> {
     let expected = &graph.lock;
     let path = root.join("aion.lock");

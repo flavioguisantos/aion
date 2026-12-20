@@ -42,7 +42,8 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | E09 | Publicada · M4 · Codex · 2026-12-20 | 640df3a, CI aprovada. [hello-api](../docs/adr/0010-http-lifecycle.md), HTTP local e SIGTERM no Linux x86_64. Registro 17 |
 | E10 | Publicada · M4 · Codex · 2026-12-20 | dcd7ea3, CI aprovada. [Cotação HTTP](../docs/adr/0024-cart-contract.md) com pricing, 10 vetores, 41 testes Windows e 45 Ubuntu. Registro 18 |
 | E11 | Publicada · M4 · Codex · 2026-12-20 | c1d7e58, CI aprovada. [Worker de cotação](../docs/adr/0030-local-worker.md), 16 entregas e um recibo. Registro 19 |
-| E12 | Validada localmente · M4 · Codex · 2026-12-20 | [Auditoria offline](../docs/adr/0031-server-audit.md), permissões, lock e 33 dependências externas. 43 testes Windows e 47 Ubuntu. Registro 20 |
-| E13 | Próxima · M4 | Executar testes do servidor pela CLI com relatório JSON conforme §9, item 3 |
+| E12 | Publicada · M4 · Codex · 2026-12-20 | 9349e58, CI aprovada. [Auditoria offline](../docs/adr/0031-server-audit.md), permissões, lock e 33 dependências externas. Registro 20 |
+| E13 | Validada localmente · M4 · Codex · 2026-12-20 | [Testes pela CLI](../docs/adr/0032-server-tests.md), cinco verificações por servidor, falha de saúde e liberação da porta. Registro 21 |
+| E14 | Próxima · M4 | Integrar consulta a vulnerabilidades conhecidas das dependências do servidor à auditoria |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.
