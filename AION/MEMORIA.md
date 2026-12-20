@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 25 · 2026-12-20 · M3 parcial, E06 validada · [Registro 14](HISTORICO.md)**
+**Revisão 26 · 2026-12-20 · M3 parcial, E07 validada · [Registro 15](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -15,8 +15,9 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **M0 a M2 publicados** — CI aprovada em 935017d, dc06aaa e 0a2d8dc no remoto flavioguisantos/aion. [Prova Linux/WASI](../examples/shared-cart/README.md) restrita a uma função aritmética i32. Preservar .local-tools/wsl-aion e hello/.
 - **E04 publicada em d7bc483** — M3 parcial. Movimentos, empréstimos e efeitos estáticos. 27 testes por host e CI aprovada no Windows e no Ubuntu. Se houver erro de certificado no push, consultar o registro 12.
 - **E05 publicada em d9e50ed** — [pacotes locais](../docs/adr/0007-package-integrity.md), imports públicos e lockfile. CI aprovada.
-- **E06 validada localmente** — [carrinho compartilhado](../examples/shared-cart/README.md) com perfis e adaptadores experimentais Linux e WASI. 36 testes Windows, 37 Ubuntu e 12 vetores em quatro builds. Registrar SHA e CI na próxima revisão conforme D12.
-- **Próxima tarefa E07** — build reproduzível e bloqueio de release com teste falho. Ver [controle](CONTROLE.md) e [roadmap](plano/29_ROADMAP.md).
+- **E06 publicada em 64a821e** — [carrinho compartilhado](../examples/shared-cart/README.md) com perfis e adaptadores experimentais Linux e WASI. CI aprovada.
+- **E07 validada localmente** — [gate experimental](../docs/adr/0021-release-gate.md) com candidatos reproduzíveis no Ubuntu isolado e bloqueio de teste falho. 37 testes Windows e 39 Ubuntu. Registrar SHA e CI na próxima revisão conforme D12.
+- **Próxima tarefa E08** — testar liberação determinística de recursos e revisar aceite do M3 conforme [ADR-0003](../docs/adr/0003-memory.md) e [controle](CONTROLE.md).
 
 ## Regra permanente D12 — commit e push por fase
 

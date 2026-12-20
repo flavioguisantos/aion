@@ -19,4 +19,4 @@ The Rust reader checks the exact supported shape and semantic constraints. CI al
 
 ## Alternatives and verification
 
-A remote registry adds trust and availability concerns. Cargo.lock covers Rust only. [CLI tests](../../crates/aion-cli/tests/cli.rs) regenerate the same committed lock in fresh directories with both line endings. Reproducible binary builds and release enforcement remain separate milestones.
+A remote registry adds trust and availability concerns. Cargo.lock covers Rust only. [CLI tests](../../crates/aion-cli/tests/cli.rs) regenerate the same committed lock in fresh directories with both line endings. A root release-tests.json adds tests_sha256 to the lock. The [candidate gate](0021-release-gate.md) requires this file.

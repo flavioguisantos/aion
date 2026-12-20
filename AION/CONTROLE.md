@@ -36,7 +36,8 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | G01 | Concluída · Codex · 2026-12-20 | D12 em AGENTS e AION. E02 e E03 publicados separadamente |
 | E04 | Publicada · M3 parcial · Codex · 2026-12-20 | d7bc483, CI aprovada. Verificação estática de propriedade, empréstimos e efeitos concluída. 27 testes por host. Registros 11 e 12 |
 | E05 | Publicada · Codex · 2026-12-20 | d9e50ed, CI aprovada. Pacotes locais, imports públicos e aion.lock. 32 testes Windows, 33 Ubuntu. Registro 13 |
-| E06 | Validada localmente · Codex · 2026-12-20 | [Biblioteca e adaptadores](../examples/shared-cart/README.md), 12 vetores em quatro builds. 36 testes Windows e 37 Ubuntu. Registro 14 |
-| E07 | Próxima · M3 | Comparar builds limpos e bloquear release com teste falho. Conferir demais critérios pendentes antes de encerrar M3 |
+| E06 | Publicada · Codex · 2026-12-20 | 64a821e, CI aprovada. [Biblioteca e adaptadores](../examples/shared-cart/README.md), 12 vetores em quatro builds. 36 testes Windows e 37 Ubuntu. Registro 14 |
+| E07 | Validada localmente · Codex · 2026-12-20 | [Candidatos reproduzíveis](../docs/adr/0021-release-gate.md) Linux/WASI. 37 testes Windows e 39 Ubuntu. Registro 15 |
+| E08 | Próxima · M3 | Validar liberação determinística conforme [ADR-0003](../docs/adr/0003-memory.md) e rever aceite do M3 antes do M4 |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.

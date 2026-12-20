@@ -36,6 +36,7 @@ def main():
             subprocess.run(["python3", "tests/portability.py"], cwd=tmp, env=env, check=True)
         if opts.m3:
             subprocess.run(["python3", "tests/linked_cart.py"], cwd=tmp, env=env, check=True)
+            subprocess.run(["python3", "tests/release_gate.py"], cwd=tmp, env=env, check=True)
 
 
 if __name__ == "__main__":

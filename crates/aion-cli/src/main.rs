@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion probe <directory> --target <target> (emit | eval [integers...])\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -251,6 +251,35 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         ["new", name] | ["new", name, "--template", "cli"] => create(name),
+        [cmd @ ("test" | "build"), rest @ ..] if rest.iter().any(|s| *s != "--json") => {
+            let (dir, opts) = match rest {
+                [path, opts @ ..] if !path.starts_with('-') => (*path, opts),
+                _ => (".", rest),
+            };
+            let opts = opts.strip_suffix(&["--json"]).unwrap_or(opts);
+            let target = match (*cmd, opts) {
+                ("test", ["--target", target])
+                | (
+                    "build",
+                    ["--target", target, "--profile", "release"]
+                    | ["--profile", "release", "--target", target],
+                ) => target,
+                _ => return usage().emit(machine, true),
+            };
+            return match project::release::run(Path::new(dir), target, *cmd == "build") {
+                Ok(summary) => {
+                    if machine {
+                        println!("{summary}");
+                    } else if let Some(path) = summary["directory"].as_str() {
+                        eprintln!("Unsigned candidate: {path}");
+                    } else {
+                        eprintln!("{} reference tests passed", summary["tests"]);
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(report) => report.emit(machine, true),
+            };
+        }
         ["probe", dir, "--target", target, action @ ..] if !machine => {
             return match project::probe(Path::new(dir), target, action) {
                 Ok(_) => ExitCode::SUCCESS,

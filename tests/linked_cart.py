@@ -11,7 +11,7 @@ from portability import run
 
 def main():
     cart = Path("examples/shared-cart")
-    cases = json.loads((cart / "m3-vectors.json").read_text())
+    cases = json.loads((cart / "release-tests.json").read_text())
     required = {"375", "0", "E-DOMAIN-NEGATIVE_QUANTITY", "E-DOMAIN-INVALID_PRICE", "E-OVERFLOW"}
     if not required.issubset({v for _, _, v in cases}):
         raise ValueError("Missing mandatory linked cart cases")

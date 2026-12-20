@@ -103,6 +103,10 @@ Use UTF-8 without BOM. Tokens use maximal matches. The words `module`, `pub`, `f
 
 ## CLI
 
+- `aion test [DIR] --target TARGET [--json]` checks the locked [test vectors](../../examples/shared-cart/release-tests.json) in the reference interpreter. JSON success returns schema_version 1.0, scope reference, target and tests count.
+- `aion build [DIR] --profile release --target TARGET [--json]` runs the [local gate](../adr/0021-release-gate.md) on an isolated Linux x86_64 host. Success creates an unsigned candidate under `out/cli/TARGET/release/RUN` relative to DIR. JSON success returns the [report](../../schemas/release-report.schema.json). Both commands default to the current directory. Failures use diagnostic JSON 1.1.
+- E-SUITE-001 indicates missing or malformed cases. E-TEST-001 and E-TEST-002 identify reference and target mismatches. E-HOST-001 rejects unsupported hosts. E-BUILD-001 covers tool errors and timeouts, E-BUILD-002 unexpected format and E-BUILD-003 changed inputs or unequal binaries.
+
 - `aion probe DIR --target TARGET eval [integers...]` evaluates a locked [scalar project](../adr/0023-library-profiles.md) in the reference interpreter. It prints a decimal result, a domain error or E-OVERFLOW. All three are successful evaluations. Invalid argument lists exit with status 2.
 - `aion probe DIR --target TARGET emit` prints Rust for the target adapter. Compile and run trusted fixtures only in isolation. Probe output does not support --json.
 

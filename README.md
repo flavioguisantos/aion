@@ -14,10 +14,13 @@ cargo run --locked -p aion-cli -- new my-app --template cli
 cargo run --locked -p aion-cli -- check my-app/src/main.aion --json
 cargo run --locked -p aion-cli -- check tests/compile-pass/cart.aion --json
 cargo run --locked -p aion-cli -- check tests/projects/cart --locked --json
+cargo run --locked -p aion-cli -- test examples/shared-cart --target linux-x86_64 --json
 cargo run --locked -p aion-cli -- probe examples/shared-cart --target wasm32-wasip1 eval 3 125
 ```
 
 The final command evaluates the [linked cart](examples/shared-cart/README.md) with the reference interpreter and prints `375`. The isolated Linux test suite separately compiles and runs both target adapters.
+
+The experimental [release gate](docs/adr/0021-release-gate.md) runs generated programs. Use it only with reviewed projects in an isolated Linux x86_64 environment. It creates unsigned local candidates for Linux and WASI. Distribution remains disabled.
 
 The [cart project](tests/projects/cart/aion.toml) imports a public function from [pricing](tests/projects/cart/packages/pricing/src/lib.aion). After reviewing intentional changes, run `aion lock tests/projects/cart` to refresh the [local lockfile](docs/adr/0007-package-integrity.md). Commit it alongside the manifests and sources.
 

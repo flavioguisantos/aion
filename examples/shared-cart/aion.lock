@@ -30,5 +30,6 @@
       "version": "0.1.0"
     }
   ],
-  "root": "cart"
+  "root": "cart",
+  "tests_sha256": "332b82d3fc324a0025e17e5230b94f4b58bc2ec195e1c4e5fdf11d9f5e8b5f47"
 }

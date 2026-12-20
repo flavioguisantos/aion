@@ -2,6 +2,8 @@
 
 [Índice](../README.md) · [Memória](../MEMORIA.md) · Planejamento
 
+E07 implementa [candidatos experimentais](../../docs/adr/0021-release-gate.md) por destino no subconjunto escalar. A verificação local exige testes e dois builds idênticos. Auditoria, SBOM, assinatura, certificação e publicação permanecem pendentes.
+
 **Distinguir `build`, `test` e `release`:** `check`/`build` rápidos para desenvolvimento; `release` somente após pipeline completo. Um build local não pode afirmar que todos os testes do sistema foram executados quando não foram.
 
 Camadas:

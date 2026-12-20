@@ -1,4 +1,5 @@
 //! Local workspace resolution. No registry, scripts, or code execution.
+pub(super) mod release;
 use super::{LIMIT, Report, diagnostic};
 use aion_syntax::{check_with_dependencies, m1};
 use serde_json::{Value, json};
@@ -158,6 +159,7 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
 }
 
 struct Resolution {
+    tests: Option<String>,
     lock: String,
     required: bool,
     program: Option<aion_ir::Function>,
@@ -256,7 +258,15 @@ fn resolve(root: &Path, target: Option<&str>) -> Result<Resolution> {
         }
     }
     let records: Vec<_> = packages.values().map(|p| &p.record).collect();
-    let lock = json!({"lock_version":1,"root":name,"packages":records});
+    let mut lock = json!({"lock_version":1,"root":name,"packages":records});
+    let suite = root.join(release::SUITE);
+    let tests = if suite.try_exists().map_err(|_| io(release::SUITE))? || suite.is_symlink() {
+        let text = read(root, release::SUITE, 65536)?;
+        lock["tests_sha256"] = json!(release::hash(text.as_bytes()));
+        Some(text)
+    } else {
+        None
+    };
     let program = if target.is_some() {
         Some(
             aion_ir::link(&modules, &name)
@@ -266,6 +276,7 @@ fn resolve(root: &Path, target: Option<&str>) -> Result<Resolution> {
         None
     };
     Ok(Resolution {
+        tests,
         lock: format!("{lock:#}\n"),
         required: packages.len() > 1,
         program,

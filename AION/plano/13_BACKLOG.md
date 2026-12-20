@@ -18,4 +18,4 @@
 - [x] Implementar `aion check` com códigos de erro estáveis.
 - [x] Implementar subset tipado e compile-pass/fail.
 - [x] Prototipar IR e backend mínimo. [Prova Linux/WASI](../../examples/shared-cart/README.md).
-- [ ] Implementar release gate e relatórios verificáveis.
+- [x] [Gate local e relatório por destino](../../docs/adr/0021-release-gate.md) para o subconjunto M3. Promoção completa pendente conforme [§28](28_RELEASE.md).

@@ -8,7 +8,7 @@ Run the following in the prepared environment to check both M2 and M3.
 wsl.exe -d AION-Ubuntu-24.04 -u aionci --exec python3 tests/ci-wsl.py --m3
 ```
 
-On 2026-12-20, the [isolated harness](../../tests/linked_cart.py) matched [12 vectors](m3-vectors.json) against the interpreter for each build. Four invalid argument lists per build returned status 2, including Unicode input and out-of-range i32. The following SHA-256 values identify that run.
+On 2026-12-20, the [isolated harness](../../tests/linked_cart.py) matched [12 vectors](release-tests.json) against the interpreter for each build. Four invalid argument lists per build returned status 2, including Unicode input and out-of-range i32. The following SHA-256 values identify that run.
 
 | Target | Optimization | SHA-256 |
 |---|---|---|
@@ -17,7 +17,24 @@ On 2026-12-20, the [isolated harness](../../tests/linked_cart.py) matched [12 ve
 | wasm32-wasip1 | 0 | 5a9d8e602cd6c2c53cd0d99bb57296cb77965ea46f7809462b10585524471157 |
 | wasm32-wasip1 | 2 | cdfa12461db059c8fed6752b5e59aae794742369920fab36f87ebf000bd2f6f8 |
 
-See [ADR-0023](../../docs/adr/0023-library-profiles.md) for linker limits. Reproducibility across clean builds remains unverified.
+See [ADR-0023](../../docs/adr/0023-library-profiles.md) for linker limits. The optimization level 0 probe hashes vary between temporary directories.
+
+## E07 local release candidates
+
+In the prepared isolated Linux environment with aion on PATH, run from the repository root.
+
+```sh
+aion test examples/shared-cart --target linux-x86_64 --json
+aion build examples/shared-cart --profile release --target linux-x86_64 --json
+aion build examples/shared-cart --profile release --target wasm32-wasip1 --json
+```
+
+The [gate](../../docs/adr/0021-release-gate.md) uses relative source names, optimization level 2 and fixed compilation flags. Two independent WSL CI runs each produced two identical unsigned binaries per target on 2026-12-20. The harness checked the reports, reran the 12 cases on each final candidate and rejected a failing test and missing compiler. CI removed its temporary outputs.
+
+| Target | Candidate SHA-256 |
+|---|---|
+| linux-x86_64 | 914c44361140b6d39dbcdd2b8fae71363ed59aa20615669c6aabf12d2c634809 |
+| wasm32-wasip1 | 78fbc7dbc274278dcf850100ce8bf1e6ad497ff36aaacc02cd1f52f0216e458e |
 
 # M2 baseline
 

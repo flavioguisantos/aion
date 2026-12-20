@@ -371,6 +371,89 @@ fn rejection_guards_and_linker_limits() {
     );
 }
 
+#[test]
+fn release_requires_a_locked_nonempty_passing_suite() {
+    let p = Project::cart();
+    let build = [
+        "build",
+        "--profile",
+        "release",
+        "--target",
+        "linux-x86_64",
+        "--json",
+    ];
+    p.run(&["lock", "."], 0);
+    let rejected = |code: &str| {
+        let out = p.run(&build, 1);
+        let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(v["diagnostics"][0]["code"], code);
+        assert!(!p.0.join("out").exists());
+    };
+    rejected("E-SUITE-001");
+    for data in [
+        "[]",
+        "null",
+        "[[]]",
+        "[[true]]",
+        "[[1,\"375\"]]",
+        "[[\"376\"]]",
+    ] {
+        p.put("release-tests.json", data);
+        rejected("E-LOCK-001");
+        p.run(&["lock", "."], 0);
+        rejected(if data.contains("376") {
+            "E-TEST-001"
+        } else {
+            "E-SUITE-001"
+        });
+    }
+    p.put("release-tests.json", "[[\"375\"]]");
+    p.run(&["lock", "."], 0);
+    p.run(&["test", ".", "--target", "linux-x86_64"], 0);
+    p.run(
+        &[
+            "build",
+            "--target",
+            "linux-x86_64",
+            "--profile",
+            "release",
+            "--skip-tests",
+        ],
+        2,
+    );
+    p.put(
+        "packages/pricing/src/lib.aion",
+        &PRICE.replace("count * cents", "count + cents"),
+    );
+    rejected("E-LOCK-001");
+    p.run(&["lock", "."], 0);
+    rejected("E-TEST-001");
+}
+
+#[cfg(unix)]
+#[test]
+fn release_refuses_a_redirected_output_tree() {
+    let p = Project::cart();
+    let elsewhere = Project::new();
+    std::os::unix::fs::symlink(&elsewhere.0, p.0.join("out")).unwrap();
+    p.put("release-tests.json", "[[\"375\"]]");
+    p.run(&["lock", "."], 0);
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        p.run(
+            &[
+                "build",
+                ".",
+                "--target",
+                "linux-x86_64",
+                "--profile",
+                "release",
+            ],
+            3,
+        );
+        assert_eq!(fs::read_dir(&elsewhere.0).unwrap().count(), 0);
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn reject_linked_inputs_and_lock_destination() {

@@ -27,7 +27,7 @@ try {
     }
     Assert-Contract project-manifest ($doc.Replace('wasm32-wasip1','linux-x86_64')) $false
     Assert-Contract project-manifest ($doc.Replace('core','invalid')) $false
-    foreach ($case in (Get-Content "$linked/m3-vectors.json" -Raw | ConvertFrom-Json)) {
+    foreach ($case in (Get-Content "$linked/release-tests.json" -Raw | ConvertFrom-Json)) {
         $result = & $bin probe $linked --target linux-x86_64 eval $case[0] $case[1]
         if ($LASTEXITCODE -or $result -cne $case[2]) { throw "Cart mismatch for $case" }
     }
