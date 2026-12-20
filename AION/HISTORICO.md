@@ -277,3 +277,11 @@ Escolhido `aion package kubernetes [DIR] --product server --arch amd64|arm64`, i
 Implementados pacote, schemas, ADR-0017, workflow e testes. O relatório Kubernetes 1.0 registra o manifesto, o hash e o relatório OCI. A prova em kind testa Deployment com três réplicas, Service, sondas, limites aplicados em cgroup v2, logs e SIGTERM. Consultado o [suporte a NetworkPolicy do kind](https://github.com/kubernetes-sigs/kind/releases/tag/v0.24.0). O teste de Service parte do próprio nó kind. A política é validada pela API, sem teste de isolamento do tráfego.
 
 No Ubuntu isolado, passaram a suíte CLI com a E19, Clippy, três testes do adaptador, HTTP e worker. O teste local do pacote e as regressões OCI continuam em curso. No Windows, a primeira execução escolheu Python antigo sem tomllib. A suíte usando Python 3.13 passou, mas o Cargo reaproveitou um binário de teste anterior. A confirmação em target limpo segue em curso.
+
+`tests/ci-wsl.py --m4` concluiu com código 0: 48 testes Rust do workspace e três do adaptador, regressões Linux/WASI, HTTP, worker, dois OCI idênticos e pacote Kubernetes. O teste `kubernetes_packaging` passou no Windows em target limpo. Formatação dos dois workspaces, leitura AST dos testes Python e `git diff --cached --check` passaram. Push de 3b6a9b6 confirmado em origin/main. [CI E19](https://github.com/flavioguisantos/aion/actions/runs/50704263773) em andamento.
+
+## Registro 31 · 2026-12-20 · Codex · Fechamento E19
+
+[CI de 3b6a9b6](https://github.com/flavioguisantos/aion/actions/runs/50704263773) aprovada no Windows, Linux amd64, Linux arm64 e composição OCI. No amd64, kind 0.31.0 com Kubernetes 1.35.0 admitiu o manifesto sob Pod Security Restricted. Três endpoints ficaram prontos, o Service respondeu às sondas e cada cgroup v2 apresentou CPU de 100m e memória de 64 MiB. O scale-to-zero enviou SIGTERM e os três servidores encerraram com código zero.
+
+[Evidências da CI](https://github.com/flavioguisantos/aion/actions/runs/50704263773/artifacts/17397597520) baixadas em `target/e19/50704263773/`. Conferidos o SHA-256 do manifesto, os três endpoints, limites e sequências `listening`, `draining`, `stopped`. O cluster ARM64, a verificação do tráfego da NetworkPolicy e as métricas de aplicação seguem pendentes. M4 parcial. Próxima E20, métricas do servidor no kind, conforme §29.1.

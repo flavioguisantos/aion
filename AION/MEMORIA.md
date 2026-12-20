@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 45 · 2026-12-20 · M4 parcial, E19 implementada · [Registro 30](HISTORICO.md)**
+**Revisão 47 · 2026-12-20 · M4 parcial, E19 publicada · [Registro 31](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -28,7 +28,8 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E16 publicada em 5518388** — [OCI Linux x86_64](../docs/adr/0016-server-sbom.md#e16-local-image) estático, dois builds idênticos. Amostra em target/e16. CI e Docker aprovados.
 - **E17 publicada em 5afd237** — [servidor e OCI nativos](../docs/adr/0027-linux-server-targets.md) para Linux GNU x86_64 e ARM64. 45 testes Windows e 49 Ubuntu x86_64. CI aprovada, inclusive ARM64 e Docker.
 - **E18 publicada em b83c6cc · M4** — [Índice OCI local](../docs/adr/0027-linux-server-targets.md#e18-local-multi-platform-index) para amd64 e arm64. CI aprovada com as duas imagens nativas. Layout da CI e remontagem local idênticos. [Registro 29](HISTORICO.md).
-- **E19 implementada · M4** — [Kubernetes local](../docs/adr/0017-local-kubernetes.md) com GPT-6.2 Sol e esforço alto. Prova de cluster kind pendente na CI.
+- **E19 publicada em 3b6a9b6 · M4** — [Kubernetes local](../docs/adr/0017-local-kubernetes.md). CI aprovada, com Service, três réplicas, limites e saída limpa testados no kind amd64.
+- **Próxima tarefa E20 · M4** — Métricas de aplicação na prova em kind. GPT-6.2 Sol com esforço alto conforme [D13](MODELOS.md).
 
 ## Regra permanente D13 — seleção automática por tarefa
 

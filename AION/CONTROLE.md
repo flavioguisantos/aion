@@ -50,7 +50,8 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | E16 | Publicada · M4 · Codex · 2026-12-20 | 5518388, CI e Docker aprovados. [OCI](../docs/adr/0016-server-sbom.md#e16-local-image) Linux x86_64. Registro 24 |
 | E17 | Publicada · M4 · Codex · 2026-12-20 | [Servidor e OCI nativos](../docs/adr/0027-linux-server-targets.md), 45 testes Windows e 49 Ubuntu x86_64. 5afd237, ARM64 e Docker aprovados na CI. Registros 25–26 |
 | E18 | Publicada · M4 · Codex · 2026-12-20 | [Índice OCI local](../docs/adr/0027-linux-server-targets.md#e18-local-multi-platform-index) amd64 e arm64. Complexidade média, criticidade alta. GPT-6.2 Sol · médio (medium) integrou as imagens existentes e validou os descritores. b83c6cc e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50702344882). Registros 28–29 |
-| E19 | Implementada · CI pendente · M4 · Codex · 2026-12-20 | [Kubernetes local](../docs/adr/0017-local-kubernetes.md). Complexidade alta, criticidade alta. GPT-6.2 Sol · alto (high) integrou CLI, servidor e manifests. Prova kind na CI pendente. Registro 30 |
+| E19 | Publicada · M4 · Codex · 2026-12-20 | [Kubernetes local](../docs/adr/0017-local-kubernetes.md). Complexidade alta, criticidade alta. GPT-6.2 Sol · alto (high) integrou CLI, servidor e manifests. 3b6a9b6 com [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50704263773). Registros 30–31 |
+| E20 | Próxima · M4 | [Métricas do servidor no kind](plano/29_ROADMAP.md#291-critérios-de-aceite-adicionais). Complexidade alta, criticidade alta. GPT-6.2 Sol · alto (high) para integrar métricas de aplicação à prova de cluster. |
 | C26 | Concluída · Codex · 2026-12-20 | Saldo de marcos e confirmação da E17 em controle, histórico e memória |
 | P06 | Publicada · Codex · 2026-12-20 | D13 documentada e recomendações verificadas. b783cde com [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50683538081). Registros 27–28 |
 
