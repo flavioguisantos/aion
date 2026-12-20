@@ -1,5 +1,7 @@
-//! Loopback-only HTTP adapter for AION's experimental Linux server target.
+//! Loopback HTTP and local delivery adapters for AION's Linux server target.
 #![cfg(target_os = "linux")]
+
+mod worker;
 
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::{
@@ -21,6 +23,7 @@ pub type Quote = fn(i32, i32, i32) -> Result<i32, &'static str>;
 
 #[derive(Clone, Copy)]
 pub struct Config {
+    pub worker: bool,
     pub quote: Option<Quote>,
     pub port: u16,
     pub max_connections: usize,
@@ -28,20 +31,28 @@ pub struct Config {
     pub paths: [&'static str; 3],
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Line {
     product_id: i32,
     quantity: i32,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Cart {
     items: Vec<Line>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     total_cents: Option<i32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     reference: Option<String>,
 }
 
@@ -54,6 +65,12 @@ fn present<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
 
 type Problem = (StatusCode, &'static str);
 fn calculate(bytes: &[u8], quote: Quote) -> Result<Value, Problem> {
+    let cart = parse_cart(bytes)?;
+    let total = evaluate(&cart, quote)?;
+    Ok(cart_result(&cart, total))
+}
+
+fn parse_cart(bytes: &[u8]) -> Result<Cart, Problem> {
     let invalid = (StatusCode::BAD_REQUEST, "invalid_cart");
     // Serde structs also accept positional arrays. Require named fields at both levels.
     let shape: Value = serde_json::from_slice(bytes).map_err(|_| invalid)?;
@@ -72,19 +89,27 @@ fn calculate(bytes: &[u8], quote: Quote) -> Result<Value, Problem> {
     {
         return Err(invalid);
     }
+    Ok(cart)
+}
+
+fn evaluate(cart: &Cart, quote: Quote) -> Result<i32, Problem> {
     let mut total = 0;
-    for item in cart.items {
+    for item in &cart.items {
         total = quote(item.product_id, item.quantity, total)
             .map_err(|code| (StatusCode::UNPROCESSABLE_ENTITY, code))?;
     }
     if cart.total_cents.is_some_and(|claimed| claimed != total) {
         return Err((StatusCode::CONFLICT, "total_mismatch"));
     }
+    Ok(total)
+}
+
+fn cart_result(cart: &Cart, total: i32) -> Value {
     let mut data = json!({"total_cents":total});
-    if let Some(reference) = cart.reference {
+    if let Some(reference) = &cart.reference {
         data["reference"] = json!(reference);
     }
-    Ok(data)
+    data
 }
 
 const BODY_LIMIT: usize = 16 * 1024;
@@ -241,11 +266,22 @@ pub fn run(config: Config, health: Health) -> io::Result<()> {
         .find_map(|s| s.strip_prefix("Uid:"))
         .and_then(|s| s.split_whitespace().nth(1))
         .and_then(|s| s.parse::<u32>().ok());
-    if matches!(uid, None | Some(0)) {
+    let Some(uid) = uid.filter(|id| *id != 0) else {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             "non-root user required",
         ));
+    };
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if !args.is_empty() {
+        if let [flag, id] = &args[..]
+            && flag == "--worker"
+            && config.worker
+            && let Some(quote) = config.quote
+        {
+            return worker::run(id.to_str().unwrap_or_default(), uid, quote);
+        }
+        return Err(io::ErrorKind::InvalidInput.into());
     }
     tokio::runtime::Builder::new_current_thread()
         .enable_all()

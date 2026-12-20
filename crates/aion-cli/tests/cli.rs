@@ -73,6 +73,7 @@ fn cart_requires_locked_pricing_and_public_handlers() {
         ("src/main.aion", "pub fn quote", "fn quote"),
         ("src/main.aion", "import pricing::total;", ""),
         ("aion.toml", "cart = true", "cart = false"),
+        ("aion.toml", "receipts", "../receipts"),
         ("aion.toml", "cart = true", ""),
         ("packages/pricing/src/lib.aion", "pub fn total", "fn total"),
     ] {

@@ -169,3 +169,13 @@ Implementados template cart-server e lock de pricing em aion-cli, ligação esca
 Passaram tests/ci.ps1 (41 testes Windows) e wsl.exe -d AION-Ubuntu-24.04 -u aionci --exec python3 tests/ci-wsl.py --m4 (43 do workspace e dois do adaptador), formatação, Clippy, contratos e regressões M2/M3 Linux/WASI. tests/server_http.py comparou a entrada de pricing no lock, executou dez vetores JSON incluindo Unicode, zero, adulteração, domínio e overflow, verificou 405, 415 e limite de 16 KiB com tamanho conhecido e em blocos. Recompilação com preço de 150 em vez de 125 alterou três unidades de 375 para 450. Sondas e desligamento preservados. git diff --check e diff de hello limpos.
 
 M4 parcial. Cotação local de desenvolvimento no Linux GNU x86_64, catálogo estático, sem persistência. Sem validação em ARM64, OCI ou Kubernetes. Auditoria pendente. E11 cobre entrega repetida de trabalho. Registrar SHA e CI da E10 na próxima revisão conforme D12.
+
+## Registro 19 · 2026-12-20 · Codex · E11
+
+E10 publicada em dcd7ea37acad09584985d5343a3c2642bb604b1d, [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50643036901). Conferidos memória 29, controle, regras, §9, §29 e artefatos. A busca inicial por curinga no Windows foi repetida com filtro de arquivo. E11 aberta para entrega repetida. [ADR-0030](../docs/adr/0030-local-worker.md) detalha a decisão.
+
+Adicionado --worker ID no executável cart-server. Permissão opcional worker_store no manifesto, schema e aion-cli. aion-server compartilha o cálculo da API, serializa gravações com bloqueio local e publica recibo sem sobrescrita antes de confirmar. Sem dependências novas. Atualizados .gitignore, exemplo, README, especificação e plano. Testes em cli.rs, contracts.ps1 e server_http.py.
+
+Passaram tests/ci.ps1 no Windows (41), wsl.exe -d AION-Ubuntu-24.04 -u aionci --exec python3 tests/ci-wsl.py --m4 (43 do workspace e dois do adaptador), fmt, Clippy, contratos, regressões Linux/WASI, HTTP e sinais. A primeira chamada do auxiliar WSL aguardou a conclusão do auxiliar Windows e foi repetida. Em 16 entregas concorrentes houve um commit de recibo e 15 replays. Testados SIGTERM antes de gravar, conflito, erros de domínio e armazenamento, diretório público, link simbólico e recuperação após recompilar com preço alterado. Rodada isolada adicional com cargo build --locked -p aion-cli e exercise_worker passou inclusive com perda da confirmação via pipe fechado. git diff --check e diff de hello limpos.
+
+M4 parcial. Linux GNU x86_64 local, uma entrega por processo, sem fila externa, tolerância distribuída ou teste de queda de energia. Próxima E12 para auditoria da CLI. ARM64, OCI e Kubernetes pendentes. Registrar SHA e CI da E11 na próxima revisão conforme D12.

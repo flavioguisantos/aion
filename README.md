@@ -39,6 +39,19 @@ For [cart quotes](docs/adr/0024-cart-contract.md), stop hello-api and repeat the
 curl --json '{"items":[{"product_id":1,"quantity":3}]}' http://127.0.0.1:8080/cart/quote
 ```
 
+### Local cart worker
+
+In a trusted private directory on Linux, set `BINARY` to the absolute path of the cart-server artifact above. Run as its non-root operator.
+
+```sh
+mkdir -m 700 receipts
+for attempt in 1 2; do
+  printf '%s' '{"items":[{"product_id":1,"quantity":3}]}' | "$BINARY" --worker job-1
+done
+```
+
+Expect one `committed` and one `replayed` result at 375 cents. Keep the same directory for retries. [Worker contract and recovery](docs/adr/0030-local-worker.md).
+
 The experimental [release gate](docs/adr/0021-release-gate.md) runs generated programs. Use it only with reviewed projects in an isolated Linux x86_64 environment. It creates unsigned local candidates for Linux and WASI. Distribution remains disabled.
 
 The [cart project](tests/projects/cart/aion.toml) imports a public function from [pricing](tests/projects/cart/packages/pricing/src/lib.aion). After reviewing intentional changes, run `aion lock tests/projects/cart` to refresh the [local lockfile](docs/adr/0007-package-integrity.md). Commit it alongside the manifests and sources.

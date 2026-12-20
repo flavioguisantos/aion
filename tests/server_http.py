@@ -1,5 +1,7 @@
 """Build reviewed AION server projects on isolated, unprivileged Linux."""
 from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
+import fcntl
 from hashlib import sha256
 from http.client import HTTPConnection, HTTPResponse
 import json
@@ -128,6 +130,75 @@ def quote(address, body, status, expected, method="POST", media="application/jso
         conn.close()
 
 
+ORDER = b'{"items":[{"product_id":1,"quantity":3}]}'
+
+
+def deliver(binary, cwd, key, body=ORDER, status=0):
+    result = subprocess.run([binary, "--worker", key], cwd=cwd, input=body,
+                            capture_output=True, timeout=5)
+    check(result.returncode == status and not result.stderr, result)
+    return json.loads(result.stdout)
+
+
+def exercise_worker(binary, project):
+    store = project / "receipts"
+    store.mkdir(mode=0o700)
+    for key, body, error in [
+        ("../escape", ORDER, "invalid_id"),
+        ("retry", b"x"*16385, "body_too_large"),
+        ("retry", ORDER.replace(b'3', b'-1'), "E-DOMAIN-NEGATIVE_QUANTITY"),
+        ("retry", ORDER[:-1] + b',"total_cents":1}', "total_mismatch"),
+        ("retry", b'{"items":[]}', "invalid_cart"),
+    ]:
+        check(deliver(binary, project, key, body, 2) == {"error": error}, key)
+    check(not list(store.iterdir()), "Failed inputs reserved IDs")
+    # Stop a delivery while publication is blocked. Retry must remain possible.
+    fd = os.open(store, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        with subprocess.Popen([binary, "--worker", "retry"], cwd=project,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+            proc.stdin.write(ORDER)
+            proc.stdin.close()
+            time.sleep(0.15)
+            proc.terminate()
+            check(proc.wait(timeout=3) == -signal.SIGTERM and not proc.stdout.read(), "early ack")
+    finally:
+        os.close(fd)
+    check(not list(store.iterdir()), "Interrupted delivery committed")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        answers = list(pool.map(lambda _: deliver(binary, project, "retry"), range(16)))
+    check(sum(a["event"] == "committed" for a in answers) == 1, answers)
+    check(sum(a["event"] == "replayed" for a in answers) == 15, answers)
+    check(all(a["result"] == {"total_cents": 375} for a in answers), answers)
+    receipt = store / "retry.json"
+    saved = receipt.read_bytes()
+    check(list(store.iterdir()) == [receipt] and json.loads(saved)["total_cents"] == 375, saved)
+    check(deliver(binary, project, "retry", ORDER.replace(b'3', b'4'), 2)
+          == {"error": "id_conflict"}, "conflicting key")
+    check(receipt.read_bytes() == saved, "Receipt replaced")
+    # Reader disappears before the process starts. A lost acknowledgement must be retryable.
+    reader, writer = os.pipe()
+    os.close(reader)
+    try:
+        lost = subprocess.run([binary, "--worker", "lost"], cwd=project, input=ORDER,
+                              stdout=writer, stderr=subprocess.PIPE, timeout=5)
+    finally:
+        os.close(writer)
+    check(lost.returncode != 0 and (store / "lost.json").is_file(), lost)
+    check(deliver(binary, project, "lost")["event"] == "replayed", "lost acknowledgement")
+    bad = store / "broken.json"
+    bad.write_bytes(b"{")
+    link = store / "alias.json"
+    link.symlink_to(receipt)
+    for key in ["broken", "alias"]:
+        check(deliver(binary, project, key, status=1) == {"error": "storage_or_io"}, key)
+    check(bad.read_bytes() == b"{" and link.is_symlink(), "Invalid receipt overwritten")
+    store.chmod(0o755)
+    check(deliver(binary, project, "open", status=1) == {"error": "storage_or_io"}, "public store")
+    store.chmod(0o700)
+
+
 def exercise_cart(tmp):
     project = Path(tmp) / "shop"
     subprocess.run([Path("target/debug/aion").resolve(), "new", "shop", "--template", "cart-server"],
@@ -142,6 +213,7 @@ def exercise_cart(tmp):
         return next(pkg for pkg in packages if pkg["name"] == "pricing")
 
     check(pricing(project) == pricing(example), "Shared pricing lock mismatch")
+    exercise_worker(binary, project)
     vectors = json.loads((example / "server/vectors.json").read_text())
     check(vectors["version"] == 1 and vectors["cases"], vectors)
     with running(binary) as (proc, address):
@@ -157,7 +229,14 @@ def exercise_cart(tmp):
         event(proc, "draining")
     source = project / "src/main.aion"
     source.write_text(source.read_text().replace("return 125;", "return 150;"))
-    with running(build(project)) as (proc, address):
+    changed = build(project)
+    reordered = b'{"items": [ {"quantity":3, "product_id":1} ]}'
+    check(deliver(changed, project, "retry", reordered) ==
+          {"event": "replayed", "id": "retry", "result": {"total_cents": 375}}, "lost receipt")
+    check(deliver(changed, project, "fresh") ==
+          {"event": "committed", "id": "fresh", "result": {"total_cents": 450}}, "new job")
+    print("Worker interruption, concurrent replay, conflicts and restart passed", flush=True)
+    with running(changed) as (proc, address):
         quote(address, b'{"items":[{"product_id":1,"quantity":3}]}', 200, {"total_cents":450})
         proc.send_signal(signal.SIGTERM)
         event(proc, "draining")
@@ -176,6 +255,10 @@ def main():
         text = manifest.read_text().replace("127.0.0.1:8080", "127.0.0.1:0")
         manifest.write_text(text.replace("grace_ms = 2000", "grace_ms = 500"))
         binary = build(project)
+        denied = subprocess.run([binary, "--worker", "test"], cwd=project, input=ORDER,
+                                capture_output=True, timeout=5)
+        check(denied.returncode == 1 and not denied.stdout and
+              json.loads(denied.stderr)["kind"] == "InvalidInput", denied)
         exercise(binary, True)
         exercise(binary, False)
         print("HTTP and graceful/forced SIGTERM drain passed", flush=True)

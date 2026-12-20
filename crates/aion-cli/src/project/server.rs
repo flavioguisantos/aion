@@ -18,6 +18,7 @@ const MANIFEST: &str = "aion.toml";
 
 pub(super) struct Config {
     pub(super) cart: bool,
+    worker: bool,
     port: u16,
     paths: [String; 3],
     grace: u64,
@@ -39,11 +40,26 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
             "Declare exactly one 127.0.0.1:PORT listener",
         )
     };
-    let caps = doc
+    let mut caps = doc
         .as_object_mut()
         .ok_or_else(bad)?
         .remove("capabilities")
         .ok_or_else(denied)?;
+    let worker = match caps
+        .get_mut("server")
+        .and_then(Value::as_object_mut)
+        .and_then(|c| c.remove("worker_store"))
+    {
+        None => false,
+        Some(Value::String(path)) if path == "receipts" => true,
+        _ => {
+            return Err(invalid(
+                MANIFEST,
+                "E-CAPABILITY-001",
+                "Expected worker_store = \"receipts\"",
+            ));
+        }
+    };
     let address = caps["server"]["network_listen"][0]
         .as_str()
         .ok_or_else(denied)?;
@@ -63,7 +79,7 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
         return Err(bad());
     }
     let cart = match product.remove("cart") {
-        None => false,
+        None if !worker => false,
         Some(Value::Bool(true)) => true,
         _ => return Err(bad()),
     };
@@ -103,6 +119,7 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
     }
     Ok(Config {
         cart,
+        worker,
         port,
         paths,
         grace,
@@ -161,6 +178,7 @@ impl Config {
         let code = code.map_err(|ds| errors("src/main.aion", ds))?;
         let Self {
             port,
+            worker,
             paths,
             grace,
             limit,
@@ -169,7 +187,7 @@ impl Config {
         Ok(format!(
             r#"{code}
 fn main() {{
-    let config=aion_server::Config{{port:{port},paths:{paths:?},grace_ms:{grace},max_connections:{limit},quote:{callback}}};
+    let config=aion_server::Config{{port:{port},paths:{paths:?},grace_ms:{grace},max_connections:{limit},quote:{callback},worker:{worker}}};
     if let Err(error)=aion_server::run(config,aion::aion_health::<()>) {{
         eprintln!("{{{{\"event\":\"server_error\",\"kind\":\"{{:?}}\"}}}}",error.kind());
         std::process::exit(1);
@@ -235,6 +253,10 @@ pub(crate) fn build(dir: &Path, target: &str) -> Result<Value> {
         (
             "src/lib.rs",
             include_str!("../../../aion-server/src/lib.rs"),
+        ),
+        (
+            "src/worker.rs",
+            include_str!("../../../aion-server/src/worker.rs"),
         ),
         ("src/main.rs", code.as_str()),
     ] {

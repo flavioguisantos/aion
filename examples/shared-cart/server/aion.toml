@@ -24,4 +24,5 @@ cart = true
 pricing = { path = "packages/pricing", version = "0.1.0" }
 
 [capabilities.server]
+worker_store = "receipts"
 network_listen = ["127.0.0.1:8080"]

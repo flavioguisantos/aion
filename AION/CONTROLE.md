@@ -40,7 +40,8 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | E07 | Publicada · Codex · 2026-12-20 | 87d49bc, CI aprovada. [Candidatos reproduzíveis](../docs/adr/0021-release-gate.md) Linux/WASI. 37 testes Windows e 39 Ubuntu. Registro 15 |
 | E08 | M3 experimental publicado · Codex · 2026-12-20 | 72444c9, CI aprovada. [Aceite](plano/29_ROADMAP.md), liberação determinística em Linux e WASI. Registro 16 |
 | E09 | Publicada · M4 · Codex · 2026-12-20 | 640df3a, CI aprovada. [hello-api](../docs/adr/0010-http-lifecycle.md), HTTP local e SIGTERM no Linux x86_64. Registro 17 |
-| E10 | Validada localmente · M4 · Codex · 2026-12-20 | [Cotação HTTP](../docs/adr/0024-cart-contract.md) com pricing, 10 vetores, 41 testes Windows e 45 Ubuntu. Registro 18 |
-| E11 | Próxima · M4 | Worker idempotente com teste de entrega repetida |
+| E10 | Publicada · M4 · Codex · 2026-12-20 | dcd7ea3, CI aprovada. [Cotação HTTP](../docs/adr/0024-cart-contract.md) com pricing, 10 vetores, 41 testes Windows e 45 Ubuntu. Registro 18 |
+| E11 | Validada localmente · M4 · Codex · 2026-12-20 | [Worker de cotação](../docs/adr/0030-local-worker.md), 16 entregas, um recibo, recuperação após interrupção e perda de confirmação. Registro 19 |
+| E12 | Próxima · M4 | Auditoria do servidor pela CLI e relatório JSON conforme §9 |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.

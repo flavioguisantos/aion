@@ -1,6 +1,8 @@
 /target/
 /crates/aion-server/target/
 /examples/shared-cart/out/
+**/receipts/*.json
+**/receipts/.pending-*
 /.local-tools/
 __pycache__/
 .env
