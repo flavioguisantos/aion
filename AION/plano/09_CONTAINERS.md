@@ -19,7 +19,9 @@ E09 cobre os itens 1 e 2 em Linux x86_64 com o [adaptador HTTP](../../docs/adr/0
 
 E11 cobre a entrega repetida do M4 pelo [worker de cotação](../../docs/adr/0030-local-worker.md) em Linux GNU x86_64. Um processo por entrega, recibos privados locais, sem fila distribuída. O SIGTERM interrompe o worker e permite reenvio pelo chamador. A drenagem HTTP permanece independente.
 
-E12 cobre parte do item 3 com [auditoria local](../../docs/adr/0031-server-audit.md) de dependências e permissões. O [relatório JSON](../../schemas/server-audit.schema.json) inclui hashes e licenças declaradas. E14 acrescenta [consulta OSV](../../docs/adr/0033-server-advisories.md) das dependências externas do servidor na CLI e CI Linux. SBOM e análise da imagem permanecem pendentes.
+E12 cobre parte do item 3 com [auditoria local](../../docs/adr/0031-server-audit.md) de dependências e permissões. O [relatório JSON](../../schemas/server-audit.schema.json) inclui hashes e licenças declaradas. E14 acrescenta [consulta OSV](../../docs/adr/0033-server-advisories.md) das dependências externas do servidor na CLI e CI Linux.
+
+E15 cobre o inventário de dependências do servidor do item 7. A CI Ubuntu valida o [SBOM CycloneDX](../../docs/adr/0016-server-sbom.md) e guarda o arquivo, lock e relatório de build do exemplo por 14 dias. Inventário da imagem OCI, análise, assinatura e proveniência permanecem pendentes.
 
 E13 acrescenta [testes pela CLI](../../docs/adr/0032-server-tests.md) das sondas HTTP, rota do carrinho e SIGTERM em Linux GNU x86_64. O [relatório](../../schemas/server-test.schema.json) identifica o executável temporário e o lock. A execução em container permanece pendente.
 

@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli|server|cart-server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server|cart-server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -282,6 +282,25 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         ["new", name] => create(name, "cli"),
+        ["sbom", rest @ ..] => {
+            let rest = rest.strip_suffix(&["--json"]).unwrap_or(rest);
+            let (dir, flags) = match rest {
+                [dir, flags @ ..] if !dir.starts_with('-') => (*dir, flags),
+                _ => (".", rest),
+            };
+            let check = match flags {
+                [] => None,
+                ["--check", file] if !file.starts_with('-') => Some(Path::new(file)),
+                _ => return usage().emit(machine, true),
+            };
+            return match project::server::sbom::run(Path::new(dir), check) {
+                Ok(document) => {
+                    print!("{document}");
+                    ExitCode::SUCCESS
+                }
+                Err(report) => report.emit(machine, true),
+            };
+        }
         ["audit", rest @ ..] => {
             let (dir, flags) = match rest {
                 [dir, flags @ ..] if !dir.starts_with('-') => (*dir, flags),

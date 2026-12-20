@@ -29,9 +29,13 @@ aion new hello-api --template server
 aion check hello-api
 aion lock hello-api
 aion audit hello-api --dependencies --capabilities --json
+aion sbom hello-api --json > hello-api.cdx.json
+aion sbom hello-api --check hello-api.cdx.json --json
 aion test hello-api --target linux-x86_64 --json
 aion build hello-api --profile dev --target linux-x86_64 --json
 ```
+
+The [CycloneDX SBOM](docs/adr/0016-server-sbom.md) covers the locked AION and Cargo dependencies. Each server build writes `sbom.cdx.json` next to the executable and records its SHA-256 in `report.json`.
 
 The [offline audit](docs/adr/0031-server-audit.md) checks the project lock, permissions and runtime inventory. To [check for known vulnerabilities](docs/adr/0033-server-advisories.md), prepare a fresh local index with Python 3.11+ from the repository root. Use a new output path on each refresh.
 

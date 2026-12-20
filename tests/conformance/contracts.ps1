@@ -26,8 +26,14 @@ try {
     Assert-Contract project-manifest $shop $true
     & $bin new shop --template cart-server
     if ($LASTEXITCODE) { throw "Cart creation failed" }
+    $unlocked = & $bin sbom shop --json
+    if ($LASTEXITCODE -ne 1 -or ($unlocked | ConvertFrom-Json).diagnostics[0].code -ne 'E-LOCK-001') { throw "Unlocked SBOM accepted" }
+    $unsupported = & $bin sbom hello --json
+    if ($LASTEXITCODE -ne 1 -or ($unsupported | ConvertFrom-Json).diagnostics[0].code -ne 'E-SERVER-001') { throw "CLI SBOM accepted" }
     & $bin lock shop
     if ($LASTEXITCODE) { throw "Lock failed" }
+    & $Python -I -B "$root/tests/sbom.py" $bin
+    if ($LASTEXITCODE) { throw "SBOM checks failed" }
     $audit = & $bin audit shop --dependencies --capabilities --json
     if ($LASTEXITCODE) { throw "Audit failed" }
     Assert-Contract server-audit $audit $true

@@ -1,6 +1,7 @@
 """Build reviewed AION server projects on isolated, unprivileged Linux."""
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
+import argparse
 import fcntl
 from hashlib import sha256
 from http.client import HTTPConnection, HTTPResponse
@@ -96,6 +97,10 @@ def build(project):
         test_server(project, audit["lock_sha256"])
     report = json.loads(cli("build", project, "--profile", "dev", "--target", "linux-x86_64", "--json"))
     binary = project / report["artifact"]
+    inventory = project / report["sbom"]
+    check(inventory == binary.with_name("sbom.cdx.json"), inventory)
+    check(inventory.read_bytes() == cli("sbom", project, "--json"), "Build SBOM mismatch")
+    check(sha256(inventory.read_bytes()).hexdigest() == report["sbom_sha256"], report)
     check(audit["lock_sha256"] == report["lock_sha256"], report)
     subprocess.run(["pwsh", "-NoProfile", "-File", "tests/conformance/release.ps1",
                     binary.with_name("report.json"), "server-build"], check=True, timeout=30)
@@ -218,13 +223,17 @@ def exercise_worker(binary, project):
     store.chmod(0o700)
 
 
-def exercise_cart(tmp):
+def exercise_cart(tmp, evidence):
     project = Path(tmp) / "shop"
     subprocess.run([Path("target/debug/aion").resolve(), "new", "shop", "--template", "cart-server"],
                    cwd=tmp, check=True, timeout=10)
     manifest = project / "aion.toml"
     manifest.write_text(manifest.read_text().replace("127.0.0.1:8080", "127.0.0.1:0"))
     binary = build(project)
+    if evidence:
+        evidence.mkdir()
+        for file in [binary.with_name("sbom.cdx.json"), binary.with_name("report.json"), project / "aion.lock"]:
+            (evidence / file.name).write_bytes(file.read_bytes())
     example = Path("examples/shared-cart")
 
     def pricing(root):
@@ -263,6 +272,9 @@ def exercise_cart(tmp):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--evidence", type=Path)
+    args = parser.parse_args()
     if os.geteuid() == 0:
         raise SystemExit("Run on an isolated non-root host")
     runtime = Path("crates/aion-server")
@@ -273,7 +285,7 @@ def main():
                 if pkg["source"] is not None}
     check(licenses == json.loads((runtime / "review.json").read_text())["licenses"], licenses)
     with tempfile.TemporaryDirectory() as tmp:
-        exercise_cart(tmp)
+        exercise_cart(tmp, args.evidence)
         project = Path(tmp) / "hello-api"
         subprocess.run([Path("target/debug/aion").resolve(), "new", project.name, "--template", "server"],
                        cwd=tmp, check=True, timeout=10)

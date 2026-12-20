@@ -17,8 +17,11 @@ const TARGET: &str = "linux-x86_64";
 const MANIFEST: &str = "aion.toml";
 const RUNTIME_MANIFEST: &str = include_str!("../../../aion-server/Cargo.toml");
 const RUNTIME_LOCK: &str = include_str!("../../../aion-server/Cargo.lock");
+const RUNTIME_LIB: &str = include_str!("../../../aion-server/src/lib.rs");
+const RUNTIME_WORKER: &str = include_str!("../../../aion-server/src/worker.rs");
 mod audit;
 mod osv;
+pub(crate) mod sbom;
 mod smoke;
 pub(crate) use audit::audit;
 
@@ -234,7 +237,7 @@ pub(crate) fn run(dir: &Path, target: &str, test: bool) -> Result<Value> {
         ));
     }
     verify_lock(&root, &graph, false, true)?;
-    audit::runtime()?;
+    let runtime = audit::runtime()?;
     if !cfg!(all(
         target_os = "linux",
         target_arch = "x86_64",
@@ -266,14 +269,8 @@ pub(crate) fn run(dir: &Path, target: &str, test: bool) -> Result<Value> {
     for (path, data) in [
         ("Cargo.toml", RUNTIME_MANIFEST),
         ("Cargo.lock", RUNTIME_LOCK),
-        (
-            "src/lib.rs",
-            include_str!("../../../aion-server/src/lib.rs"),
-        ),
-        (
-            "src/worker.rs",
-            include_str!("../../../aion-server/src/worker.rs"),
-        ),
+        ("src/lib.rs", RUNTIME_LIB),
+        ("src/worker.rs", RUNTIME_WORKER),
         ("src/main.rs", server.source.as_str()),
     ] {
         fs::write(work.0.join(path), data).map_err(|_| io(path))?;
@@ -329,7 +326,10 @@ pub(crate) fn run(dir: &Path, target: &str, test: bool) -> Result<Value> {
     if !bytes.starts_with(b"\x7fELF") {
         return Err(failed());
     }
-    let report = json!({"schema_version":"1.0","profile":"dev","product":"server","target":target,
+    let inventory = sbom::generate(&graph.lock, &runtime)?;
+    fs::write(stage.0.join("sbom.cdx.json"), &inventory).map_err(|_| io("out"))?;
+    let report = json!({"schema_version":"1.1","profile":"dev","product":"server","target":target,
+        "sbom":format!("out/server/{TARGET}/dev/{id}/sbom.cdx.json"),"sbom_sha256":hash(inventory.as_bytes()),
         "artifact":format!("out/server/{TARGET}/dev/{id}/server"),"artifact_sha256":hash(&bytes),
         "lock_sha256":hash(graph.lock.as_bytes()),"verified":false});
     fs::write(stage.0.join("report.json"), format!("{report:#}\n")).map_err(|_| io("out"))?;

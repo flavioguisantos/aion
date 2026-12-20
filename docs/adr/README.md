@@ -10,6 +10,7 @@
 - [0008 Target descriptors](0008-target-descriptors.md) — Proposed
 - [0009 Native and WebAssembly](0009-native-and-webassembly.md) — Proposed
 - [0010 HTTP adapter and lifecycle](0010-http-lifecycle.md) — Experimental Linux loopback server
+- [0016 Server dependency SBOM](0016-server-sbom.md) — Experimental M4 subset
 - [0021 Release gate](0021-release-gate.md) — Experimental local candidates
 - [0023 Library profiles and adapters](0023-library-profiles.md) — Experimental M3 subset
 - [0024 Cart quote JSON v1](0024-cart-contract.md) — Experimental M4 subset

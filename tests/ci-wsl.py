@@ -42,7 +42,7 @@ def main():
         if opts.m4:
             for args in [["fmt","--all","--","--check"], ["clippy","--locked","--all-targets","--","-D","warnings"], ["test","--locked"]]:
                 subprocess.run(["cargo", *args], cwd=Path(tmp) / "crates/aion-server", env=env, check=True)
-            subprocess.run(["python3", "tests/server_http.py"], cwd=tmp, env=env, check=True)
+            subprocess.run(["python3", "tests/server_http.py", "--evidence", "evidence"], cwd=tmp, env=env, check=True)
 
 
 if __name__ == "__main__":
