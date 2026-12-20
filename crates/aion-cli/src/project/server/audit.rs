@@ -1,7 +1,6 @@
 //! Read-only checks over the same server inputs used by the development build.
 use super::{
-    MANIFEST, RUNTIME_LOCK, RUNTIME_MANIFEST, Result, TARGET, hash, invalid, io, resolve,
-    verify_lock,
+    MANIFEST, RUNTIME_LOCK, RUNTIME_MANIFEST, Result, hash, invalid, io, resolve, verify_lock,
 };
 use serde_json::{Value, json};
 use std::path::Path;
@@ -74,7 +73,7 @@ pub(crate) fn audit(dir: &Path, index: Option<&Path>) -> Result<Value> {
         None => ("1.0", json!("not_run")),
     };
     Ok(json!({
-        "schema_version":version,"scope":"server-audit","target":TARGET,"verified":false,
+        "schema_version":version,"scope":"server-audit","target":server.target.id,"verified":false,
         "vulnerability_scan":scan, "lock_sha256":hash(graph.lock.as_bytes()),
         "root":lock["root"],"packages":lock["packages"],
         "capabilities":server.capabilities,"runtime":runtime

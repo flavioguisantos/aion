@@ -147,7 +147,9 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
     let mut targets = BTreeSet::new();
     for t in target_list {
         let t = t.as_str().ok_or_else(bad)?;
-        if !matches!(t, "linux-x86_64" | "wasm32-wasip1") || !targets.insert(t.to_owned()) {
+        let supported =
+            matches!(t, "linux-x86_64" | "wasm32-wasip1") || (kind != "cli" && t == "linux-arm64");
+        if !supported || !targets.insert(t.to_owned()) {
             return Err(bad());
         }
     }

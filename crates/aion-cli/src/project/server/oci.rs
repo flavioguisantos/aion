@@ -1,6 +1,6 @@
 //! Package one compiler-owned static executable in a scratch OCI image.
 use super::super::release::tool;
-use super::{Result, Stage, TARGET, fs, hash, invalid, io, output_parent};
+use super::{Result, Stage, Target, fs, hash, invalid, io, output_parent};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -11,7 +11,6 @@ pub(super) fn check_static(work: &Path) -> Result<()> {
     let headers = tool(work, "readelf", &["-W", "-h", "-l", "-d", "server"])?;
     let text = String::from_utf8_lossy(&headers);
     if !text.contains("ELF64")
-        || !text.contains("X86-64")
         || !text.contains("LOAD")
         || text.contains("INTERP")
         || text.contains("(NEEDED)")
@@ -19,7 +18,7 @@ pub(super) fn check_static(work: &Path) -> Result<()> {
         return Err(invalid(
             "server",
             "E-OCI-001",
-            "Expected a static Linux x86_64 ELF executable",
+            "Expected a static Linux ELF executable",
         ));
     }
     Ok(())
@@ -55,7 +54,9 @@ pub(super) fn package(
     lock: &str,
     inventory: &str,
     checks: &[&str],
+    platform: Target,
 ) -> Result<Value> {
+    let target = platform.id;
     let layout = work.join("image");
     fs::create_dir_all(layout.join("blobs/sha256")).map_err(|_| io("image"))?;
     let binary_hash = hash(&fs::read(work.join("server")).map_err(|_| io("server"))?);
@@ -67,7 +68,7 @@ pub(super) fn package(
     let lock_hash = hash(lock.as_bytes());
     let sbom_hash = hash(inventory.as_bytes());
     let config = json!({
-        "architecture":"amd64","os":"linux",
+        "architecture":platform.arch,"os":"linux",
         "config":{"User":"65532:65532","Entrypoint":["/server"],"WorkingDir":"/","StopSignal":"SIGTERM",
             "Labels":{"org.aion.lock.sha256":lock_hash,"org.aion.sbom.sha256":sbom_hash}},
         "rootfs":{"type":"layers","diff_ids":[layer["digest"]]}
@@ -80,7 +81,7 @@ pub(super) fn package(
     let manifest = json!({"schemaVersion":2,"mediaType":MANIFEST,"config":config,"layers":[layer]});
     let mut descriptor = blob(&layout, MANIFEST, manifest.to_string().as_bytes())?;
     let tag = format!("aion-server:{}", &binary_hash[..16]);
-    descriptor["platform"] = json!({"os":"linux","architecture":"amd64"});
+    descriptor["platform"] = json!({"os":"linux","architecture":platform.arch});
     descriptor["annotations"] = json!({"org.opencontainers.image.ref.name":tag,
         "io.containerd.image.name":format!("docker.io/library/{tag}")});
     let index = json!({"schemaVersion":2,"mediaType":INDEX,"manifests":[descriptor]});
@@ -99,11 +100,11 @@ pub(super) fn package(
         &["oci-layout", "index.json", "manifest.json", "blobs"],
         "--mode=u=rwX,go=rX",
     )?;
-    let parent = output_parent(root, ["out", "server", TARGET, "oci"])?;
+    let parent = output_parent(root, ["out", "server", target, "oci"])?;
     let stage = Stage(parent.join(format!(".stage-{id}")));
     fs::create_dir(&stage.0).map_err(|_| io("out"))?;
-    let directory = format!("out/server/{TARGET}/oci/{id}");
-    let report = json!({"schema_version":"1.0","product":"server","target":TARGET,
+    let directory = format!("out/server/{target}/oci/{id}");
+    let report = json!({"schema_version":"1.0","product":"server","target":target,
         "archive":format!("{directory}/image.tar"),"archive_sha256":hash(&bytes),"tag":tag,
         "manifest_digest":descriptor["digest"],"config_digest":config["digest"],"layer_digest":layer["digest"],
         "artifact_sha256":binary_hash,"lock_sha256":lock_hash,"sbom_sha256":sbom_hash,

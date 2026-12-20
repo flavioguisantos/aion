@@ -1,7 +1,7 @@
 //! Deterministic dependency inventory for the locked server build inputs.
 use super::{
-    MANIFEST, RUNTIME_LIB, RUNTIME_LOCK, RUNTIME_WORKER, Result, TARGET, audit, hash, invalid, io,
-    resolve, verify_lock,
+    MANIFEST, RUNTIME_LIB, RUNTIME_LOCK, RUNTIME_WORKER, Result, audit, hash, invalid, io, resolve,
+    verify_lock,
 };
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, io::Read, path::Path};
@@ -9,15 +9,15 @@ use std::{collections::BTreeMap, fs, io::Read, path::Path};
 pub(crate) fn run(dir: &Path, check: Option<&Path>) -> Result<String> {
     let root = dir.canonicalize().map_err(|_| io(MANIFEST))?;
     let graph = resolve(&root, None)?;
-    if graph.server.is_none() {
+    let Some(server) = &graph.server else {
         return Err(invalid(
             MANIFEST,
             "E-SERVER-001",
             "Expected a server project",
         ));
-    }
+    };
     verify_lock(&root, &graph, false, true)?;
-    let document = generate(&graph.lock, &audit::runtime()?)?;
+    let document = generate(&graph.lock, &audit::runtime()?, server.target.id)?;
     if let Some(path) = check {
         let failed = || io("sbom.cdx.json");
         if !path.symlink_metadata().map_err(|_| failed())?.is_file() {
@@ -43,7 +43,7 @@ pub(crate) fn run(dir: &Path, check: Option<&Path>) -> Result<String> {
     Ok(document)
 }
 
-pub(super) fn generate(lock: &str, runtime: &Value) -> Result<String> {
+pub(super) fn generate(lock: &str, runtime: &Value, target: &str) -> Result<String> {
     let bad = || invalid(MANIFEST, "E-SBOM-002", "Incomplete server dependency graph");
     let project: Value = serde_json::from_str(lock).map_err(|_| bad())?;
     let cargo: Value = toml::from_str(RUNTIME_LOCK).map_err(|_| bad())?;
@@ -113,7 +113,7 @@ pub(super) fn generate(lock: &str, runtime: &Value) -> Result<String> {
         "$schema":"http://cyclonedx.org/schema/bom-1.6.schema.json",
         "bomFormat":"CycloneDX","specVersion":"1.6","version":1,
         "metadata":{"component":application,"properties":[
-            {"name":"aion:target","value":TARGET},
+            {"name":"aion:target","value":target},
             {"name":"aion:scope","value":"locked-build-inputs"},
             {"name":"aion:lock:sha256","value":hash(lock.as_bytes())},
             {"name":"aion:cargo-lock:sha256","value":runtime["lock_sha256"]}

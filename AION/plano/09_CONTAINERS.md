@@ -23,7 +23,7 @@ E12 cobre parte do item 3 com [auditoria local](../../docs/adr/0031-server-audit
 
 E15 cobre o inventário de dependências do servidor do item 7. A CI Ubuntu valida o [SBOM CycloneDX](../../docs/adr/0016-server-sbom.md) e guarda o arquivo, lock e relatório de build do exemplo por 14 dias. Inventário da imagem OCI, análise, assinatura e proveniência permanecem pendentes.
 
-E13 acrescenta [testes pela CLI](../../docs/adr/0032-server-tests.md) das sondas HTTP, rota do carrinho e SIGTERM em Linux GNU x86_64. O [relatório](../../schemas/server-test.schema.json) identifica o executável temporário e o lock. A execução em container permanece pendente.
+E13 acrescenta [testes pela CLI](../../docs/adr/0032-server-tests.md) das sondas HTTP, rota do carrinho e SIGTERM em Linux GNU x86_64. O [relatório](../../schemas/server-test.schema.json) identifica o executável temporário e o lock. E16 testa a imagem em Docker na CI. E17 estende o servidor, o worker e a imagem a [Linux GNU ARM64 nativo](../../docs/adr/0027-linux-server-targets.md).
 
 1. Codex cria projeto `hello-api` com `--template server`.
 2. Linguagem compila serviço mínimo que escuta HTTP (quando biblioteca de rede estiver disponível).

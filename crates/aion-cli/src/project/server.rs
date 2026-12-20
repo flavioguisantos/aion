@@ -13,7 +13,65 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const TARGET: &str = "linux-x86_64";
+#[derive(Clone, Copy)]
+struct Target {
+    id: &'static str,
+    arch: &'static str,
+    triple: &'static str,
+    machine: u16,
+    native: bool,
+}
+
+const TARGETS: [Target; 2] = [
+    Target {
+        id: "linux-x86_64",
+        arch: "amd64",
+        triple: "x86_64-unknown-linux-gnu",
+        machine: 62,
+        native: cfg!(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_env = "gnu"
+        )),
+    },
+    Target {
+        id: "linux-arm64",
+        arch: "arm64",
+        triple: "aarch64-unknown-linux-gnu",
+        machine: 183,
+        native: cfg!(all(
+            target_os = "linux",
+            target_arch = "aarch64",
+            target_env = "gnu",
+            target_endian = "little"
+        )),
+    },
+];
+
+impl Target {
+    fn check_elf(self, path: &Path) -> Result<()> {
+        use std::io::Read;
+        let mut header = [0u8; 20];
+        fs::File::open(path)
+            .and_then(|mut file| file.read_exact(&mut header))
+            .map_err(|_| io("server"))?;
+        // ELF64 little-endian, e_machine at byte 18.
+        if !header.starts_with(b"\x7fELF\x02\x01\x01")
+            || u16::from_le_bytes([header[18], header[19]]) != self.machine
+        {
+            return Err(invalid(
+                "server",
+                "E-BUILD-004",
+                "ELF architecture does not match server target",
+            ));
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn from_arch(arch: &str) -> Option<&'static str> {
+    TARGETS.iter().find(|t| t.arch == arch).map(|t| t.id)
+}
 const MANIFEST: &str = "aion.toml";
 const RUNTIME_MANIFEST: &str = include_str!("../../../aion-server/Cargo.toml");
 const RUNTIME_LOCK: &str = include_str!("../../../aion-server/Cargo.lock");
@@ -27,11 +85,13 @@ mod smoke;
 pub(crate) use audit::audit;
 
 pub(super) struct Checked {
+    target: Target,
     source: String,
     capabilities: Value,
 }
 
 pub(super) struct Config {
+    target: Target,
     pub(super) cart: bool,
     worker: bool,
     port: u16,
@@ -90,9 +150,10 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
         .and_then(|p| p.get_mut("server"))
         .and_then(Value::as_object_mut)
         .ok_or_else(bad)?;
-    if product.get("targets") != Some(&json!([TARGET])) {
-        return Err(bad());
-    }
+    let target = TARGETS
+        .into_iter()
+        .find(|t| product.get("targets") == Some(&json!([t.id])))
+        .ok_or_else(bad)?;
     let cart = match product.remove("cart") {
         None if !worker => false,
         Some(Value::Bool(true)) => true,
@@ -133,6 +194,7 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
         return Err(bad());
     }
     Ok(Config {
+        target,
         cart,
         worker,
         port,
@@ -217,6 +279,7 @@ fn main() {{
             "probe_paths":paths
         });
         Ok(Checked {
+            target: self.target,
             source,
             capabilities,
         })
@@ -237,24 +300,21 @@ pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
         .server
         .as_ref()
         .ok_or_else(|| invalid(MANIFEST, "E-SERVER-001", "Expected a server project"))?;
-    if target != TARGET {
+    let platform = server.target;
+    if target != platform.id {
         return Err(invalid(
             MANIFEST,
             "E-TARGET-001",
-            "Server requires linux-x86_64",
+            "Requested target differs from the server manifest",
         ));
     }
     verify_lock(&root, &graph, false, true)?;
     let runtime = audit::runtime()?;
-    if !cfg!(all(
-        target_os = "linux",
-        target_arch = "x86_64",
-        target_env = "gnu"
-    )) {
+    if !platform.native {
         return Err(invalid(
             MANIFEST,
             "E-HOST-001",
-            "Use an isolated Linux x86_64 GNU host",
+            "Use an isolated Linux GNU host matching the server architecture",
         ));
     }
     let id = format!(
@@ -295,17 +355,15 @@ pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
         "--target-dir",
         "target",
     ]);
+    cargo.args(["--target", platform.triple]);
     if mode == Mode::Oci {
-        cargo
-            .args(["--release", "--target", "x86_64-unknown-linux-gnu"])
-            .env("SOURCE_DATE_EPOCH", "0")
-            .env(
-                "RUSTFLAGS",
-                format!(
-                    "-C target-feature=+crt-static -C strip=symbols --remap-path-prefix={}=/aion",
-                    work.0.display()
-                ),
-            );
+        cargo.arg("--release").env("SOURCE_DATE_EPOCH", "0").env(
+            "RUSTFLAGS",
+            format!(
+                "-C target-feature=+crt-static -C strip=symbols --remap-path-prefix={}=/aion",
+                work.0.display()
+            ),
+        );
     }
     cargo
         .env("RUSTUP_TOOLCHAIN", "1.90.0")
@@ -326,20 +384,26 @@ pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
     if !result.status.success() {
         return Err(failed());
     }
+    let compiled = work.0.join("target").join(platform.triple);
     if mode == Mode::Oci {
         let executable = work.0.join("server");
-        fs::copy(
-            work.0
-                .join("target/x86_64-unknown-linux-gnu/release/aion-server"),
-            &executable,
-        )
-        .map_err(|_| failed())?;
+        fs::copy(compiled.join("release/aion-server"), &executable).map_err(|_| failed())?;
+        platform.check_elf(&executable)?;
         oci::check_static(&work.0)?;
         let checks = smoke::exercise(&work.0, &executable, &server.capabilities)?;
-        let inventory = sbom::generate(&graph.lock, &runtime)?;
-        return oci::package(&root, &work.0, &id, &graph.lock, &inventory, &checks);
+        let inventory = sbom::generate(&graph.lock, &runtime, target)?;
+        return oci::package(
+            &root,
+            &work.0,
+            &id,
+            &graph.lock,
+            &inventory,
+            &checks,
+            platform,
+        );
     }
-    let executable = work.0.join("target/debug/aion-server");
+    let executable = compiled.join("debug/aion-server");
+    platform.check_elf(&executable)?;
     if mode == Mode::Test {
         let digest = hash(&fs::read(&executable).map_err(|_| io("server"))?);
         let checks = smoke::exercise(&work.0, &executable, &server.capabilities)?;
@@ -349,7 +413,7 @@ pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
             "lock_sha256":hash(graph.lock.as_bytes())
         }));
     }
-    let parent = output_parent(&root, ["out", "server", TARGET, "dev"])?;
+    let parent = output_parent(&root, ["out", "server", target, "dev"])?;
     let tmp = parent.join(format!(".stage-{id}"));
     fs::create_dir(&tmp).map_err(|_| io("out"))?;
     let stage = Stage(tmp);
@@ -359,11 +423,11 @@ pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
     if !bytes.starts_with(b"\x7fELF") {
         return Err(failed());
     }
-    let inventory = sbom::generate(&graph.lock, &runtime)?;
+    let inventory = sbom::generate(&graph.lock, &runtime, target)?;
     fs::write(stage.0.join("sbom.cdx.json"), &inventory).map_err(|_| io("out"))?;
     let report = json!({"schema_version":"1.1","profile":"dev","product":"server","target":target,
-        "sbom":format!("out/server/{TARGET}/dev/{id}/sbom.cdx.json"),"sbom_sha256":hash(inventory.as_bytes()),
-        "artifact":format!("out/server/{TARGET}/dev/{id}/server"),"artifact_sha256":hash(&bytes),
+        "sbom":format!("out/server/{target}/dev/{id}/sbom.cdx.json"),"sbom_sha256":hash(inventory.as_bytes()),
+        "artifact":format!("out/server/{target}/dev/{id}/server"),"artifact_sha256":hash(&bytes),
         "lock_sha256":hash(graph.lock.as_bytes()),"verified":false});
     fs::write(stage.0.join("report.json"), format!("{report:#}\n")).map_err(|_| io("out"))?;
     fs::rename(&stage.0, parent.join(id)).map_err(|_| io("out"))?;

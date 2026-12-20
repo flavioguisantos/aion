@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 35 · 2026-12-20 · M4 parcial, E16 validada · [Registro 24](HISTORICO.md)**
+**Revisão 36 · 2026-12-20 · M4 parcial, E17 validada localmente · [Registro 25](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -25,8 +25,9 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E13 publicada em 04a9ad8** — [Testes do servidor pela CLI](../docs/adr/0032-server-tests.md) com cinco verificações e relatório JSON. CI aprovada.
 - **E14 publicada em 1b6d542** — [Consulta OSV](../docs/adr/0033-server-advisories.md) e atualização de serde_json para 1.0.157. CI aprovada.
 - **E15 publicada em 8de0c7b** — [SBOM CycloneDX](../docs/adr/0016-server-sbom.md) do servidor. CI aprovada.
-- **E16 validada localmente** — [OCI Linux x86_64](../docs/adr/0016-server-sbom.md#e16-local-image) estático, dois builds idênticos. Amostra em target/e16. 44 testes Windows e 48 Ubuntu. Registrar SHA e CI, inclusive Docker, na próxima revisão conforme D12.
-- **Próxima tarefa E17 · M4** — servidor e empacotamento OCI Linux ARM64 com validação em host compatível. Ver [controle](CONTROLE.md), [§9](plano/09_CONTAINERS.md) e [§25](plano/25_OCI_KUBERNETES.md).
+- **E16 publicada em 5518388** — [OCI Linux x86_64](../docs/adr/0016-server-sbom.md#e16-local-image) estático, dois builds idênticos. Amostra em target/e16. CI e Docker aprovados.
+- **E17 validada localmente** — [servidor e OCI nativos](../docs/adr/0027-linux-server-targets.md) para Linux GNU x86_64 e ARM64. 45 testes Windows e 49 Ubuntu x86_64. Registrar SHA e CI, inclusive ARM64 e Docker, na próxima revisão conforme D12.
+- **Próxima tarefa E18 · M4** — índice OCI local para amd64 e arm64, sem publicação de imagem. Ver [controle](CONTROLE.md), [§9](plano/09_CONTAINERS.md) e [§25](plano/25_OCI_KUBERNETES.md).
 
 ## Regra permanente D12 — commit e push por fase
 

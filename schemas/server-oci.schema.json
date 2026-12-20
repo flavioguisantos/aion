@@ -1,5 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [{
+    "if": {"properties":{"target":{"const":"linux-arm64"}}},
+    "then": {"properties":{"archive":{"pattern":"^out/server/linux-arm64/"}}},
+    "else": {"properties":{"archive":{"pattern":"^out/server/linux-x86_64/"}}}
+  }],
   "title": "AION experimental server OCI archive",
   "$defs": {
     "hash": {"type":"string","pattern":"^[0-9a-f]{64}$"},
@@ -8,8 +13,8 @@
   "type":"object","additionalProperties":false,
   "required":["schema_version","product","target","archive","archive_sha256","tag","manifest_digest","config_digest","layer_digest","artifact_sha256","lock_sha256","sbom_sha256","passed","signed","verified"],
   "properties":{
-    "schema_version":{"const":"1.0"},"product":{"const":"server"},"target":{"const":"linux-x86_64"},
-    "archive":{"type":"string","pattern":"^out/server/linux-x86_64/oci/[0-9]+-[0-9]+/image[.]tar$"},
+    "schema_version":{"const":"1.0"},"product":{"const":"server"},"target":{"enum":["linux-x86_64","linux-arm64"]},
+    "archive":{"type":"string","pattern":"^out/server/linux-(x86_64|arm64)/oci/[0-9]+-[0-9]+/image[.]tar$"},
     "tag":{"type":"string","pattern":"^aion-server:[0-9a-f]{16}$"},
     "archive_sha256":{"$ref":"#/$defs/hash"},"artifact_sha256":{"$ref":"#/$defs/hash"},
     "lock_sha256":{"$ref":"#/$defs/hash"},"sbom_sha256":{"$ref":"#/$defs/hash"},

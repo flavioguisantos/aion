@@ -138,6 +138,64 @@ fn cart_requires_locked_pricing_and_public_handlers() {
 }
 
 #[test]
+fn arm_server_targets_are_explicit_and_native_only() {
+    let p = Project::new();
+    for template in ["server", "cart-server"] {
+        let dir = &format!("arm-{template}");
+        p.run(
+            &[
+                "new",
+                dir,
+                "--template",
+                template,
+                "--target",
+                "linux-arm64",
+            ],
+            0,
+        );
+        p.run(&["lock", dir], 0);
+        p.run(&["check", dir, "--locked"], 0);
+        let audit = p.run(&["audit", dir, "--json"], 0);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&audit.stdout).unwrap()["target"],
+            "linux-arm64"
+        );
+        let package = |arch, status| {
+            p.run(
+                &[
+                    "package",
+                    "oci",
+                    dir,
+                    "--product",
+                    "server",
+                    "--arch",
+                    arch,
+                    "--json",
+                ],
+                status,
+            )
+        };
+        let mismatch = package("amd64", 1);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&mismatch.stdout).unwrap()["diagnostics"][0]["code"],
+            "E-TARGET-001"
+        );
+        package("riscv64", 2);
+        if !cfg!(all(
+            target_os = "linux",
+            target_arch = "aarch64",
+            target_env = "gnu"
+        )) {
+            let wrong_host = package("arm64", 1);
+            assert_eq!(
+                serde_json::from_slice::<Value>(&wrong_host.stdout).unwrap()["diagnostics"][0]["code"],
+                "E-HOST-001"
+            );
+        }
+    }
+}
+
+#[test]
 fn server_template_requires_scoped_permissions_and_correct_probes() {
     let p = Project::new();
     p.run(&["new", "hello-api", "--template", "server"], 0);
@@ -167,7 +225,7 @@ fn server_template_requires_scoped_permissions_and_correct_probes() {
             "--arch",
             "arm64",
         ],
-        2,
+        1,
     );
     let args = ["test", dir, "--target", "linux-x86_64", "--json"];
     let diagnostic = || {

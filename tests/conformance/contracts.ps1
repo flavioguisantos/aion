@@ -37,6 +37,7 @@ try {
     $audit = & $bin audit shop --dependencies --capabilities --json
     if ($LASTEXITCODE) { throw "Audit failed" }
     Assert-Contract server-audit $audit $true
+    Assert-Contract server-audit ($audit.Replace('"target":"linux-x86_64"','"target":"linux-arm64"')) $false
     Assert-Contract server-audit ($audit.Replace('"verified":false','"verified":true')) $false
     Assert-Contract server-audit ($audit.Replace('not_run','passed')) $false
     Assert-Contract server-audit ($audit.Replace('127.0.0.1','0.0.0.0')) $false
@@ -50,6 +51,7 @@ try {
     Assert-Contract project-manifest ($shop.Replace('pricing','other')) $false
     Assert-Contract project-manifest ($shop.Replace('true','false')) $false
     Assert-Contract project-manifest ($server.Replace('127.0.0.1','0.0.0.0')) $false
+    Assert-Contract project-manifest ($server.Replace('linux-x86_64','linux-arm64')) $true
     Assert-Contract project-manifest ($server.Replace('linux-x86_64','wasm32-wasip1')) $false
     $cart = "$root/tests/projects/cart"
     $linked = "$root/examples/shared-cart"

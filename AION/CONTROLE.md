@@ -46,7 +46,8 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | E13 | Publicada · M4 · Codex · 2026-12-20 | 04a9ad8, CI aprovada. [Testes pela CLI](../docs/adr/0032-server-tests.md), cinco verificações por servidor. Registro 21 |
 | E14 | Publicada · M4 · Codex · 2026-12-20 | 1b6d542, CI aprovada. [Consulta OSV](../docs/adr/0033-server-advisories.md), serde_json 1.0.157. Registro 22 |
 | E15 | Publicada · M4 · Codex · 2026-12-20 | 8de0c7b, CI aprovada. [SBOM CycloneDX](../docs/adr/0016-server-sbom.md) do servidor. Registro 23 |
-| E16 | Validada localmente · M4 · Codex · 2026-12-20 | [Empacotamento OCI](../docs/adr/0016-server-sbom.md#e16-local-image) Linux x86_64, camada única e dois arquivos idênticos. Docker na CI. Registro 24 |
-| E17 | Próxima · M4 | Estender servidor e empacotamento OCI para Linux ARM64 com validação em host compatível |
+| E16 | Publicada · M4 · Codex · 2026-12-20 | 5518388, CI e Docker aprovados. [OCI](../docs/adr/0016-server-sbom.md#e16-local-image) Linux x86_64. Registro 24 |
+| E17 | Validada localmente · M4 · Codex · 2026-12-20 | [Servidor e OCI nativos](../docs/adr/0027-linux-server-targets.md), 45 testes Windows e 49 Ubuntu x86_64. Conferir ARM64 e Docker na CI. Registro 25 |
+| E18 | Próxima · M4 | Índice OCI local para amd64 e arm64, sem publicação de imagem |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.

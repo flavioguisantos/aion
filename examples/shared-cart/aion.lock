@@ -20,10 +20,11 @@
       "dependencies": [],
       "entry": "packages/pricing/src/lib.aion",
       "manifest": "packages/pricing/aion.toml",
-      "manifest_sha256": "9e0bb8c3b85b2fbadac4950bf303fc5214e6262067c01ad849ec95234946325b",
+      "manifest_sha256": "04ddd28670f65629d99c99db3c7dba02bd187eac3e9484f38c1c365e78cb4321",
       "name": "pricing",
       "source_sha256": "6a88faae8f38b9e3c221737f83945d8ec653576e543ac17f42f1c0671422ab03",
       "targets": [
+        "linux-arm64",
         "linux-x86_64",
         "wasm32-wasip1"
       ],

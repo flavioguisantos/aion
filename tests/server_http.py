@@ -16,6 +16,12 @@ import tempfile
 import time
 
 
+TARGET, ARCH, MACHINE = {
+    "x86_64": ("linux-x86_64", "amd64", 62),
+    "aarch64": ("linux-arm64", "arm64", 183),
+}[os.uname().machine]
+
+
 def check(ok, data):
     if not ok:
         raise AssertionError(data)
@@ -75,8 +81,9 @@ def request(address, path, expected, method="GET"):
 
 
 def test_server(project, lock_hash):
-    data = cli("test", project, "--target", "linux-x86_64", "--json")
+    data = cli("test", project, "--target", TARGET, "--json")
     report = json.loads(data)
+    check(report["target"] == TARGET, report)
     check(report["lock_sha256"] == lock_hash and not (project / "out").exists(), report)
     with tempfile.NamedTemporaryFile() as output:
         output.write(data)
@@ -95,9 +102,13 @@ def build(project):
     check(audit["verified"] is False and audit["vulnerability_scan"] == "not_run", audit)
     if not (project / "out").exists():
         test_server(project, audit["lock_sha256"])
-    report = json.loads(cli("build", project, "--profile", "dev", "--target", "linux-x86_64", "--json"))
+    report = json.loads(cli("build", project, "--profile", "dev", "--target", TARGET, "--json"))
+    check(report["target"] == audit["target"] == TARGET, report)
     binary = project / report["artifact"]
+    check(int.from_bytes(binary.read_bytes()[18:20], "little") == MACHINE, binary)
     inventory = project / report["sbom"]
+    properties = json.loads(inventory.read_bytes())["metadata"]["properties"]
+    check({"name": "aion:target", "value": TARGET} in properties, properties)
     check(inventory == binary.with_name("sbom.cdx.json"), inventory)
     check(inventory.read_bytes() == cli("sbom", project, "--json"), "Build SBOM mismatch")
     check(sha256(inventory.read_bytes()).hexdigest() == report["sbom_sha256"], report)
@@ -225,7 +236,7 @@ def exercise_worker(binary, project):
 
 def exercise_cart(tmp, evidence):
     project = Path(tmp) / "shop"
-    subprocess.run([Path("target/debug/aion").resolve(), "new", "shop", "--template", "cart-server"],
+    subprocess.run([Path("target/debug/aion").resolve(), "new", "shop", "--template", "cart-server", "--target", TARGET],
                    cwd=tmp, check=True, timeout=10)
     manifest = project / "aion.toml"
     manifest.write_text(manifest.read_text().replace("127.0.0.1:8080", "127.0.0.1:0"))
@@ -287,7 +298,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         exercise_cart(tmp, args.evidence)
         project = Path(tmp) / "hello-api"
-        subprocess.run([Path("target/debug/aion").resolve(), "new", project.name, "--template", "server"],
+        subprocess.run([Path("target/debug/aion").resolve(), "new", project.name, "--template", "server", "--target", TARGET],
                        cwd=tmp, check=True, timeout=10)
         manifest = project / "aion.toml"
         text = manifest.read_text().replace("127.0.0.1:8080", "127.0.0.1:0")
@@ -320,7 +331,7 @@ def main():
             proc.send_signal(signal.SIGINT)
             event(proc, "draining")
         failed = subprocess.run([Path("target/debug/aion").resolve(), "test", project, "--target",
-                                 "linux-x86_64", "--json"], capture_output=True, timeout=220)
+                                 TARGET, "--json"], capture_output=True, timeout=220)
         check(failed.returncode == 1 and not failed.stderr, failed)
         diagnostic = json.loads(failed.stdout)["diagnostics"][0]
         check(diagnostic["code"] == "E-SERVER-004" and "health" in diagnostic["message"], diagnostic)

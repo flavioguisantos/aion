@@ -22,7 +22,9 @@ The final command evaluates the [linked cart](examples/shared-cart/README.md) wi
 
 ### Local HTTP server
 
-On an isolated Linux x86_64 GNU host, use an unprivileged account with Rust 1.90.0, Cargo, GNU timeout and a native linker. From the repository root, prepare the pinned adapter cache once with `cargo fetch --locked --manifest-path crates/aion-server/Cargo.toml`. Then, with the built AION CLI on PATH, run:
+The example uses x86_64. On [Linux ARM64](docs/adr/0027-linux-server-targets.md), add `--target linux-arm64` to the server creation command, use `linux-arm64` for tests, builds and output paths, and package with `--arch arm64`.
+
+On an isolated native Linux GNU host, use an unprivileged account with Rust 1.90.0, Cargo, GNU timeout and a native linker. From the repository root, prepare the pinned adapter cache once with `cargo fetch --locked --manifest-path crates/aion-server/Cargo.toml`. Then, with the built AION CLI on PATH, run:
 
 ```sh
 aion new hello-api --template server

@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli|server|cart-server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64 [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server|cart-server] [--target linux-x86_64|linux-arm64 (servers)]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64|arm64 [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64|linux-arm64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -186,7 +186,7 @@ fn valid_name(name: &str) -> bool {
         && !matches!(name, "module" | "fn" | "pub" | "let" | "return" | "i32")
 }
 
-fn create(name: &str, template: &str) -> Report {
+fn create(name: &str, template: &str, target: &str) -> Report {
     let module = name.replace('-', "_");
     if !valid_name(name) || (template == "cart-server" && name == "pricing") {
         return Report::fail(
@@ -248,7 +248,12 @@ fn create(name: &str, template: &str) -> Report {
             )
         };
         for (path, data) in [
-            ("aion.toml", manifest.replace("hello", name)),
+            (
+                "aion.toml",
+                manifest
+                    .replace("linux-x86_64", target)
+                    .replace("hello", name),
+            ),
             ("src/main.aion", entry.replace("hello", &module)),
         ] {
             File::create_new(dir.join(path))?.write_all(data.as_bytes())?;
@@ -281,25 +286,30 @@ fn main() -> ExitCode {
             println!("{HELP}");
             return ExitCode::SUCCESS;
         }
-        ["new", name] => create(name, "cli"),
+        ["new", name] => create(name, "cli", "linux-x86_64"),
+        [
+            "new",
+            name,
+            "--template",
+            template @ ("server" | "cart-server"),
+            "--target",
+            target @ ("linux-x86_64" | "linux-arm64"),
+        ] => create(name, template, target),
         ["package", "oci", rest @ ..] => {
             let rest = rest.strip_suffix(&["--json"]).unwrap_or(rest);
             let (dir, flags) = match rest {
                 [dir, flags @ ..] if !dir.starts_with('-') => (*dir, flags),
                 _ => (".", rest),
             };
-            if !matches!(
-                flags,
-                ["--product", "server", "--arch", "amd64"]
-                    | ["--arch", "amd64", "--product", "server"]
-            ) {
+            let arch = match flags {
+                ["--product", "server", "--arch", arch]
+                | ["--arch", arch, "--product", "server"] => *arch,
+                _ => return usage().emit(machine, true),
+            };
+            let Some(target) = project::server::from_arch(arch) else {
                 return usage().emit(machine, true);
-            }
-            return match project::server::run(
-                Path::new(dir),
-                "linux-x86_64",
-                project::server::Mode::Oci,
-            ) {
+            };
+            return match project::server::run(Path::new(dir), target, project::server::Mode::Oci) {
                 Ok(report) => {
                     if machine {
                         println!("{report}");
@@ -385,7 +395,7 @@ fn main() -> ExitCode {
             name,
             "--template",
             template @ ("cli" | "server" | "cart-server"),
-        ] => create(name, template),
+        ] => create(name, template, "linux-x86_64"),
         [cmd @ ("test" | "build"), rest @ ..] if rest.iter().any(|s| *s != "--json") => {
             let (dir, opts) = match rest {
                 [path, opts @ ..] if !path.starts_with('-') => (*path, opts),

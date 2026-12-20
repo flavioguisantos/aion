@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 import time
 
-from server_http import check, cli, event, request, running
+from server_http import ARCH, MACHINE, TARGET, check, cli, event, request, running
 
 
 def digest(data):
@@ -41,11 +41,12 @@ def inspect_image(image, report):
         index = json.loads(read("index.json"))
         descriptor, = index["manifests"]
         check(index["schemaVersion"] == 2 and descriptor["platform"] ==
-              {"os": "linux", "architecture": "amd64"}, index)
+              {"os": "linux", "architecture": ARCH}, index)
         manifest = json.loads(blob(descriptor, "manifest", "manifest.v1+json"))
         check(manifest["schemaVersion"] == 2, manifest)
         layer, = manifest["layers"]
         config = json.loads(blob(manifest["config"], "config", "config.v1+json"))
+        check(config["architecture"] == ARCH and config["os"] == "linux", config)
         check(config["rootfs"] == {"type": "layers", "diff_ids": [layer["digest"]]}, config)
         settings = config["config"]
         check(settings["User"] == "65532:65532" and settings["Entrypoint"] == ["/server"]
@@ -59,6 +60,7 @@ def inspect_image(image, report):
                   and member.uid == member.gid == member.mtime == 0, member)
             binary = filesystem.extractfile(member).read()
             check(digest(binary) == report["artifact_sha256"], "Binary hash mismatch")
+            check(int.from_bytes(binary[18:20], "little") == MACHINE, "Wrong ELF machine")
             return binary
 
 
@@ -70,6 +72,7 @@ def container_test(path, report):
     check(os.environ.get("GITHUB_ACTIONS") == "true", "Use an isolated hosted runner")
     docker("load", "--input", path)
     image = report["config_digest"]
+    check(docker("image", "inspect", "--format", "{{.Architecture}}", image) == ARCH, image)
     cid = docker("create", "--pull=never", "--network=host", "--read-only", "--cap-drop=ALL",
                  "--security-opt=no-new-privileges", "--pids-limit=64", "--memory=128m", image)
     try:
@@ -100,14 +103,15 @@ def main():
     check(os.geteuid() != 0, "Non-root host required")
     with tempfile.TemporaryDirectory() as tmp:
         project = Path(tmp) / "hello-api"
-        subprocess.run([Path("target/debug/aion").resolve(), "new", project.name, "--template", "server"],
+        subprocess.run([Path("target/debug/aion").resolve(), "new", project.name, "--template", "server", "--target", TARGET],
                        cwd=tmp, check=True, timeout=10)
         manifest = project / "aion.toml"
         manifest.write_text(manifest.read_text().replace("127.0.0.1:8080", "127.0.0.1:0"))
         cli("lock", project)
         cli("audit", project, "--json")
-        command = ("package", "oci", project, "--product", "server", "--arch", "amd64", "--json")
+        command = ("package", "oci", project, "--product", "server", "--arch", ARCH, "--json")
         report = json.loads(cli(*command))
+        check(report["target"] == TARGET, report)
         path = project / report["archive"]
         subprocess.run(["pwsh", "-NoProfile", "-File", "tests/conformance/release.ps1",
                         path.with_name("report.json"), "server-oci"], check=True, timeout=30)

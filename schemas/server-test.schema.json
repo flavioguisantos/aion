@@ -7,7 +7,7 @@
   "properties": {
     "schema_version": {"const":"1.0"},
     "scope": {"const":"server"},
-    "target": {"const":"linux-x86_64"},
+    "target": {"enum":["linux-x86_64","linux-arm64"]},
     "verified": {"const":false},
     "tests": {"const":5},
     "passed": {"const":["health","readiness","startup","cart_route","sigterm"]},

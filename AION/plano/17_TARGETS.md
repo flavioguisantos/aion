@@ -6,6 +6,8 @@ AION é **uma linguagem**, não um substituto binário para os ecossistemas exis
 
 Distinguir **host** (onde a ferramenta roda), **produto** (o que se constrói), **target** (onde o código roda) e **pacote** (como se distribui). Uma imagem OCI contém um binário para determinado target. Um projeto full-stack produz vários artefatos. Cada linha abaixo expressa intenção de suporte.
 
+E17 cobre experimentalmente [servidores Linux GNU nativos](../../docs/adr/0027-linux-server-targets.md) nas duas arquiteturas. A geração de CLI release continua limitada à matriz anterior.
+
 | Produto | IDs iniciais de target | Saída e validação | Marco |
 |---|---|---|---|
 | CLI e bibliotecas | `linux-x86_64`, `wasm32-wasi` | ELF e módulo WASI com resultados equivalentes no subconjunto portátil | M2–M3 |

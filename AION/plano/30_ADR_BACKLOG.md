@@ -21,4 +21,4 @@
 - ADR-0024: representação de dados, serialização, Unicode e aritmética entre destinos.
 - ADR-0025: projetos com vários produtos, cache e isolamento de artefatos.
 - ADR-0026: contratos compartilhados de UI, estado e ciclo de vida.
-- ADR-0027: qualificação de hosts, execução cruzada e certificação por arquitetura.
+- [ADR-0027](../../docs/adr/0027-linux-server-targets.md) (parcial, servidor Linux nativo) — qualificação de hosts, execução cruzada e certificação por arquitetura.
