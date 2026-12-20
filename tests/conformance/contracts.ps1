@@ -47,6 +47,15 @@ try {
     Assert-Contract server-audit $scan $true
     Assert-Contract server-audit ($scan.Replace('"schema_version":"1.1"','"schema_version":"1.0"')) $false
     Assert-Contract server-audit ($scan.Replace('"findings"', '"missing"')) $false
+    $metricsManifest = $server | ConvertFrom-Json -AsHashtable
+    $metricsAudit = $audit | ConvertFrom-Json -AsHashtable
+    foreach ($address in '127.0.0.1:1024', '127.0.0.1:65535', '127.0.0.1:1023', '127.0.0.1:65536', '0.0.0.0:9090') {
+        $valid = $address -in '127.0.0.1:1024', '127.0.0.1:65535'
+        $metricsManifest.capabilities.server.metrics_listen = $address
+        $metricsAudit.capabilities.metrics_listen = $address
+        Assert-Contract project-manifest ($metricsManifest | ConvertTo-Json -Depth 10) $valid
+        Assert-Contract server-audit ($metricsAudit | ConvertTo-Json -Depth 10) $valid
+    }
     Assert-Contract project-manifest ($shop.Replace('receipts','../receipts')) $false
     Assert-Contract project-manifest ($shop.Replace('pricing','other')) $false
     Assert-Contract project-manifest ($shop.Replace('true','false')) $false

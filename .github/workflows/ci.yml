@@ -52,7 +52,7 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: python3 tests/oci.py --docker --evidence oci-image
-      - name: Verify Kubernetes manifests and lifecycle in disposable kind
+      - name: Verify Kubernetes manifests, lifecycle and per-replica metrics in disposable kind
         if: matrix.target == 'linux-x86_64'
         shell: bash
         env:
@@ -65,11 +65,11 @@ jobs:
           printf '%s  %s\n' eb244cbafcc157dff60cf68693c14c9a75c4e6e6fedaf9cd71c58117cb93e3fa "$kind_dir/kind" | sha256sum -c -
           chmod 755 "$kind_dir/kind"
           PATH="$kind_dir:$PATH" python3 -B tests/kubernetes.py --kind --evidence kubernetes-evidence
-      - name: Retain the verified Kubernetes bundle reports and logs
+      - name: Retain the verified Kubernetes bundle reports, logs and metrics
         if: matrix.target == 'linux-x86_64'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kubernetes-e19
+          name: kubernetes-e20
           path: kubernetes-evidence/
           if-no-files-found: error
           retention-days: 14

@@ -10,7 +10,17 @@ use hyper::{
 use hyper_util::rt::TokioIo;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{convert::Infallible, io, net::Ipv4Addr, time::Duration};
+use std::{
+    convert::Infallible,
+    fmt::Write as _,
+    io,
+    net::Ipv4Addr,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed},
+    },
+    time::Duration,
+};
 use tokio::{
     net::TcpListener,
     signal::unix::{SignalKind, signal},
@@ -25,6 +35,7 @@ pub type Quote = fn(i32, i32, i32) -> Result<i32, &'static str>;
 pub struct Config {
     pub worker: bool,
     pub pod_ipv4: bool,
+    pub metrics_port: Option<u16>,
     pub quote: Option<Quote>,
     pub port: u16,
     pub max_connections: usize,
@@ -213,9 +224,98 @@ fn reply(method: &Method, path: &str, paths: [&str; 3], health: Health) -> Respo
         .expect("fixed response headers")
 }
 
+#[derive(Default)]
+struct Metrics {
+    responses: [AtomicU64; 5],
+    active_connections: AtomicUsize,
+}
+
+impl Metrics {
+    fn connection(self: &Arc<Self>) -> ActiveConnection {
+        self.active_connections.fetch_add(1, Relaxed);
+        ActiveConnection(self.clone())
+    }
+
+    fn record(&self, status: StatusCode) {
+        if let Some(count) = self.responses.get(usize::from(status.as_u16() / 100 - 1)) {
+            count.fetch_add(1, Relaxed);
+        }
+    }
+
+    fn scrape(&self, method: &Method, path: &str) -> Response<Full<Bytes>> {
+        let response = Response::builder().header(header::CACHE_CONTROL, "no-store");
+        if path != "/metrics" {
+            return response
+                .status(StatusCode::NOT_FOUND)
+                .body(Full::default())
+                .expect("fixed response headers");
+        }
+        if method != Method::GET {
+            return response
+                .status(StatusCode::METHOD_NOT_ALLOWED)
+                .header(header::ALLOW, "GET")
+                .body(Full::default())
+                .expect("fixed response headers");
+        }
+        let mut body = String::from(
+            "# HELP aion_http_responses_total HTTP responses produced by the application listener, excluding probes.\n\
+             # TYPE aion_http_responses_total counter\n",
+        );
+        for (class, count) in self.responses.iter().enumerate() {
+            writeln!(
+                body,
+                "aion_http_responses_total{{status_class=\"{}xx\"}} {}",
+                class + 1,
+                count.load(Relaxed),
+            )
+            .expect("write to String");
+        }
+        write!(
+            body,
+            "# HELP aion_http_active_connections Active TCP connections on the application listener.\n\
+             # TYPE aion_http_active_connections gauge\n\
+             aion_http_active_connections {}\n",
+            self.active_connections.load(Relaxed),
+        )
+        .expect("write to String");
+        response
+            .header(
+                header::CONTENT_TYPE,
+                "text/plain; version=0.0.4; charset=utf-8",
+            )
+            .body(Full::new(Bytes::from(body)))
+            .expect("fixed response headers")
+    }
+}
+
+struct ActiveConnection(Arc<Metrics>);
+
+impl Drop for ActiveConnection {
+    fn drop(&mut self) {
+        self.0.active_connections.fetch_sub(1, Relaxed);
+    }
+}
+
+fn http_connection() -> http1::Builder {
+    let mut builder = http1::Builder::new();
+    builder
+        .keep_alive(false)
+        .max_headers(32)
+        .max_buf_size(16384);
+    builder
+}
+
 async fn serve(config: Config, address: Ipv4Addr, health: Health) -> io::Result<()> {
     let mut term = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
+    let metrics_listener = match config.metrics_port {
+        Some(port) => Some(TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?),
+        None => None,
+    };
+    let metrics = metrics_listener
+        .as_ref()
+        .map(|_| Arc::new(Metrics::default()));
+    let mut scrapes = JoinSet::new();
     let listener = TcpListener::bind((address, config.port)).await?;
     let mut tasks = JoinSet::new();
     println!(
@@ -228,20 +328,44 @@ async fn serve(config: Config, address: Ipv4Addr, health: Health) -> io::Result<
             _ = term.recv()=>break,
             _ = interrupt.recv()=>break,
             Some(result) = tasks.join_next(), if !tasks.is_empty()=>{result?;}
+            Some(result) = scrapes.join_next(), if !scrapes.is_empty()=>{result?;}
+            client = async {
+                metrics_listener.as_ref().expect("metrics enabled").accept().await
+            }, if metrics_listener.is_some() && scrapes.is_empty()=>{
+                let (stream,_)=client?;
+                let metrics = metrics.as_ref().expect("metrics enabled").clone();
+                scrapes.spawn(async move {
+                    let service=service_fn(move |req:hyper::Request<hyper::body::Incoming>| {
+                        std::future::ready(Ok::<_,Infallible>(metrics.scrape(req.method(),req.uri().path())))
+                    });
+                    let conn=http_connection().serve_connection(TokioIo::new(stream),service);
+                    let _=timeout(Duration::from_secs(5),conn).await;
+                });
+            }
             client = listener.accept(), if tasks.len()<config.max_connections=>{
                 let (stream,_)=client?;
+                let active = metrics.as_ref().map(Metrics::connection);
                 tasks.spawn(async move {
-                    let service=service_fn(move |req:hyper::Request<hyper::body::Incoming>|async move{
-                        Ok::<_,Infallible>(dispatch(req,config,health).await)
+                    let service=service_fn(|req:hyper::Request<hyper::body::Incoming>| {
+                        let metrics = active.as_ref().map(|connection| &connection.0);
+                        let count = !config.paths.contains(&req.uri().path());
+                        async move {
+                            let response = dispatch(req, config, health).await;
+                            if count && let Some(metrics) = metrics {
+                                metrics.record(response.status());
+                            }
+                            Ok::<_,Infallible>(response)
+                        }
                     });
-                    let conn=http1::Builder::new().keep_alive(false).max_headers(32).max_buf_size(16384)
-                        .serve_connection(TokioIo::new(stream),service);
+                    let conn=http_connection().serve_connection(TokioIo::new(stream),service);
                     let _=timeout(Duration::from_secs(5),conn).await;
                 });
             }
         }
     }
     drop(listener);
+    drop(metrics_listener);
+    scrapes.shutdown().await;
     println!("{{\"event\":\"draining\",\"active\":{}}}", tasks.len());
     let drain = async {
         while let Some(result) = tasks.join_next().await {

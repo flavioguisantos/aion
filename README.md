@@ -64,6 +64,8 @@ aion package kubernetes hello-api --product server --arch amd64 --json
 
 The [bundle report](docs/adr/0017-local-kubernetes.md) locates the image and manifest. Load `image.tar` with `kind load image-archive` into a disposable cluster, then apply `kubernetes.json` using that cluster's explicit kubeconfig and a dedicated namespace. The generated Deployment starts three replicas behind an internal Service with startup, readiness and liveness probes. The CLI's default server invocation still listens on loopback. CI retains the admitted cluster test results and lifecycle logs.
 
+Set `metrics_listen = "127.0.0.1:9100"` under `[capabilities.server]` and regenerate the lock before building or packaging to enable `GET /metrics`. The [Prometheus endpoint](docs/adr/0017-local-kubernetes.md#application-metrics) reports HTTP response counts by status class and active application connections. Scrape it over loopback from the server's network namespace. The kind proof retains before-and-after samples for all three replicas.
+
 ### Server checks
 
 The [CycloneDX SBOM](docs/adr/0016-server-sbom.md) covers the locked AION and Cargo dependencies. Each server build writes `sbom.cdx.json` next to the executable and records its SHA-256 in `report.json`.

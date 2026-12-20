@@ -10,12 +10,13 @@ import tempfile
 import time
 
 from oci import inspect_image
-from server_http import ARCH, TARGET, check, cli
+from server_http import ARCH, ORDER, TARGET, check, cli, metrics_snapshot
 
 
 APP = "aion-server"
-NAMESPACE = "aion-e19"
+NAMESPACE = "aion-e20"
 PORT = 18080
+METRICS_PORT = 19100
 PATHS = ("/alive", "/accepting", "/started")
 REPLICAS = 3
 NODE_IMAGE = "kindest/node:v1.35.0@sha256:452d707d4862f52530247495d180205e029056831160e22870e37e3f6c1ac31f"
@@ -29,7 +30,7 @@ def invoke(*args, stdin=None, timeout=30, cwd=None):
 
 def install_bundle(root):
     project = root / "hello-api"
-    invoke(Path("target/debug/aion").resolve(), "new", project.name, "--template", "server",
+    invoke(Path("target/debug/aion").resolve(), "new", project.name, "--template", "cart-server",
            "--target", TARGET, cwd=root)
     manifest = project / "aion.toml"
     source = manifest.read_text()
@@ -37,10 +38,12 @@ def install_bundle(root):
     source = source.replace('grace_ms = 2000', 'grace_ms = 2250')
     for old, new in zip(("/healthz", "/readyz", "/startupz"), PATHS):
         source = source.replace(old, new)
-    manifest.write_text(source + "pod_ipv4 = true\n")
+    metrics_address = f"127.0.0.1:{METRICS_PORT}"
+    manifest.write_text(source + f'pod_ipv4 = true\nmetrics_listen = "{metrics_address}"\n')
     cli("lock", project)
     audit = json.loads(cli("audit", project, "--json"))
-    check(audit["capabilities"]["pod_ipv4"] is True, audit)
+    check(audit["capabilities"]["pod_ipv4"] is True
+          and audit["capabilities"]["metrics_listen"] == metrics_address, audit)
     bundle = json.loads(cli("package", "kubernetes", project, "--product", "server", "--arch", ARCH, "--json"))
     report = bundle["oci"]
     archive = project / report["archive"]
@@ -68,7 +71,10 @@ def install_bundle(root):
           and container["imagePullPolicy"] == "Never", container)
     for probe, path in zip(("livenessProbe", "readinessProbe", "startupProbe"), PATHS):
         check(container[probe]["httpGet"] == {"port": "http", "path": path}, container[probe])
-    check(objects["Service"]["spec"]["ports"][0]["port"] == PORT, objects["Service"])
+    check([p["port"] for p in objects["Service"]["spec"]["ports"]] == [PORT], objects["Service"])
+    check([p["containerPort"] for p in container["ports"]] == [PORT], container)
+    ingress, = objects["NetworkPolicy"]["spec"]["ingress"]
+    check(ingress["ports"] == [{"port": PORT, "protocol": "TCP"}], ingress)
     print("Locked OCI package, generated manifests and Pod address guards passed", flush=True)
     return archive
 
@@ -83,9 +89,38 @@ def eventually(operation, accepted, seconds=25):
         time.sleep(0.5)
 
 
+def verify_metrics(on_node, node, pid, pod_ip):
+    curl = ("curl", "-q", "--noproxy", "*", "--silent", "--show-error", "--max-time", "3")
+    in_pod_network = ("nsenter", "--target", str(pid), "--net")
+
+    def scrape():
+        result = on_node(*in_pod_network, *curl, "--fail",
+                         "--write-out", "\n%{content_type}", f"http://127.0.0.1:{METRICS_PORT}/metrics")
+        body, content_type = result.rsplit("\n", 1)
+        return body, metrics_snapshot(body, content_type)
+
+    forbidden = subprocess.run(["docker", "exec", node, *in_pod_network, *curl,
+                                f"http://{pod_ip}:{METRICS_PORT}/metrics"],
+                               capture_output=True, timeout=10)
+    check(forbidden.returncode == 7 and not forbidden.stdout, forbidden)
+    before_body, before = scrape()
+    for _ in range(2):
+        quote = on_node(*curl, "--fail", "--header", "Content-Type: application/json",
+                        "--data-binary", ORDER.decode(), f"http://{pod_ip}:{PORT}/cart/quote")
+        check(json.loads(quote) == {"total_cents": 375}, quote)
+    unknown = on_node(*curl, "--write-out", "\n%{http_code}", f"http://{pod_ip}:{PORT}/metrics")
+    body, status = unknown.rsplit("\n", 1)
+    check(status == "404" and json.loads(body) == {"error": "not_found"}, unknown)
+    after_body, after = scrape()
+    delta = {key: value - before["responses"][key] for key, value in after["responses"].items()}
+    check(delta == {"1xx": 0, "2xx": 2, "3xx": 0, "4xx": 1, "5xx": 0}, (before, after))
+    return {"pod_ip": pod_ip, "pod_ip_metrics_curl_exit": forbidden.returncode,
+            "response_delta": delta, "before": before_body, "after": after_body}
+
+
 def lifecycle(root, archive):
     check(os.environ.get("GITHUB_ACTIONS") == "true", "Use an isolated hosted runner")
-    cluster = f"aion-e19-{os.getpid()}"
+    cluster = f"aion-e20-{os.getpid()}"
     node = f"{cluster}-control-plane"
     kubeconfig = root / "kubeconfig"
 
@@ -130,6 +165,7 @@ def lifecycle(root, archive):
         eventually(lambda: get("endpointslices", "-l", f"kubernetes.io/service-name={APP}"),
                    lambda slices: ready_addresses(slices) == addresses)
         limits = {}
+        metrics = {}
         for pod in pods:
             name = pod["metadata"]["name"]
             state, = pod["status"]["containerStatuses"]
@@ -151,6 +187,7 @@ def lifecycle(root, archive):
             logs[name] = [json.loads(line) for line in kubectl("logs", name).splitlines()]
             check(logs[name] == [{"event": "listening", "address": f"{pod['status']['podIP']}:{PORT}"}],
                   logs[name])
+            metrics[name] = verify_metrics(on_node, node, pid, pod["status"]["podIP"])
             # Keep the terminating Pod records available for exit status and log collection.
             kubectl("patch", "pod", name, "--type=merge", "-p",
                     '{"metadata":{"finalizers":["aion.dev/collect-test-logs"]}}')
@@ -171,8 +208,9 @@ def lifecycle(root, archive):
             logs[name] = [json.loads(line) for line in kubectl("logs", name).splitlines()]
             check([line["event"] for line in logs[name]] == ["listening", "draining", "stopped"], logs[name])
 
-        print("kind validated three replicas, Service traffic, cgroup v2 bounds and SIGTERM", flush=True)
-        return {"replicas": len(pods), "ready_endpoints": sorted(addresses), "cgroups": limits, "logs": logs}
+        print("kind validated three replicas, Service traffic, per-Pod metrics, cgroup v2 bounds and SIGTERM", flush=True)
+        return {"replicas": len(pods), "ready_endpoints": sorted(addresses), "cgroups": limits, "logs": logs,
+                "metrics": metrics}
     except (AssertionError, subprocess.TimeoutExpired, KeyError, ValueError):
         diagnostic = subprocess.run(
             ["docker", "exec", node, "kubectl", "--kubeconfig=/etc/kubernetes/admin.conf",
@@ -190,7 +228,7 @@ def main():
     parser.add_argument("--evidence", type=Path)
     args = parser.parse_args()
     check(os.geteuid() != 0, "Use an isolated non-root Linux host")
-    with tempfile.TemporaryDirectory(prefix="aion-e19-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="aion-e20-") as temporary:
         root = Path(temporary)
         archive = install_bundle(root)
         proof = lifecycle(root, archive) if args.kind else None

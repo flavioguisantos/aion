@@ -89,6 +89,7 @@ fn audit_is_locked_read_only_and_rejects_unsupported_inputs() {
     let data: Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(data["capabilities"]["network_listen"], "127.0.0.1:8080");
     assert!(data["capabilities"]["worker_store"].is_null());
+    assert!(data["capabilities"].get("metrics_listen").is_none());
     assert_eq!(data["packages"].as_array().unwrap().len(), 1);
     assert!(!p.0.join("api/out").exists());
     p.run(&["audit", "api", "--json", "--json"], 2);
@@ -193,6 +194,47 @@ fn arm_server_targets_are_explicit_and_native_only() {
             );
         }
     }
+}
+
+#[test]
+fn metrics_listener_is_loopback_only_and_lock_covered() {
+    let p = Project::new();
+    p.run(&["new", "api", "--template", "server"], 0);
+    p.run(&["lock", "api"], 0);
+    let path = p.0.join("api/aion.toml");
+    let lock = p.0.join("api/aion.lock");
+    let source = fs::read_to_string(&path).unwrap();
+    let old_lock = fs::read(&lock).unwrap();
+    let configure =
+        |value: &str| fs::write(&path, format!("{source}metrics_listen = {value}\n")).unwrap();
+    for invalid in [
+        "false",
+        r#""0.0.0.0:9090""#,
+        r#""127.0.0.2:9090""#,
+        r#""127.0.0.1:0""#,
+        r#""127.0.0.1:1023""#,
+        r#""127.0.0.1:8080""#,
+        r#""127.0.0.1:09090""#,
+        r#""127.0.0.1:65536""#,
+    ] {
+        configure(invalid);
+        assert_eq!(
+            p.check("api", 1)["diagnostics"][0]["code"],
+            "E-CAPABILITY-001"
+        );
+    }
+    configure(r#""127.0.0.1:9090""#);
+    assert_eq!(p.check("api", 1)["diagnostics"][0]["code"], "E-LOCK-001");
+    assert_eq!(fs::read(&lock).unwrap(), old_lock);
+    p.run(&["lock", "api"], 0);
+    let audit: Value =
+        serde_json::from_slice(&p.run(&["audit", "api", "--json"], 0).stdout).unwrap();
+    assert_eq!(audit["capabilities"]["metrics_listen"], "127.0.0.1:9090");
+    configure(r#""127.0.0.1:9091""#);
+    assert_eq!(p.check("api", 1)["diagnostics"][0]["code"], "E-LOCK-001");
+    fs::write(path, source).unwrap();
+    fs::write(lock, old_lock).unwrap();
+    p.run(&["check", "api", "--locked"], 0);
 }
 
 #[test]

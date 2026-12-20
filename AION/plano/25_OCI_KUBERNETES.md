@@ -20,6 +20,8 @@ E18 compõe um [índice OCI local](../../docs/adr/0027-linux-server-targets.md#e
 
 E19 implementa o [pacote local experimental](../../docs/adr/0017-local-kubernetes.md) com Deployment, Service ClusterIP, ServiceAccount e NetworkPolicy. O servidor em modo Pod escuta no seu IPv4, com autorização explícita no manifesto AION. O cluster kind descartável da CI verifica as réplicas, os limites e o encerramento.
 
+E20 expõe [métricas de aplicação](../../docs/adr/0017-local-kubernetes.md#application-metrics) em formato Prometheus no loopback de cada Pod. A prova lê as métricas pelo namespace de rede do Pod e conserva amostras antes e depois do tráfego.
+
 Templates gerados com:
 - Deployment, Service, ConfigMap, Secret **referenciado** (não valor secreto em YAML);
 - requests/limits CPU/RAM, liveness/readiness/startup probes;

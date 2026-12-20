@@ -80,6 +80,40 @@ def request(address, path, expected, method="GET"):
         conn.close()
 
 
+def metrics_snapshot(body, content_type):
+    check(content_type == "text/plain; version=0.0.4; charset=utf-8", content_type)
+    check(body.endswith("\n"), body)
+    lines = body.splitlines()
+    check(len(lines) == 10 and lines[0].startswith("# HELP aion_http_responses_total ")
+          and lines[1] == "# TYPE aion_http_responses_total counter"
+          and lines[7].startswith("# HELP aion_http_active_connections ")
+          and lines[8] == "# TYPE aion_http_active_connections gauge", body)
+    samples = [line.rsplit(" ", 1) for line in (*lines[2:7], lines[9])]
+    classes = [f"{i}xx" for i in range(1, 6)]
+    expected = [f'aion_http_responses_total{{status_class="{name}"}}' for name in classes]
+    expected.append("aion_http_active_connections")
+    check([name for name, _ in samples] == expected, body)
+    check(all(value.isascii() and value.isdecimal() for _, value in samples), body)
+    values = [int(value) for _, value in samples]
+    return {"responses": dict(zip(classes, values[:-1])), "active_connections": values[-1]}
+
+
+def scrape(address, path="/metrics", method="GET", status=200):
+    conn = HTTPConnection(*address, timeout=3)
+    try:
+        conn.request(method, path)
+        response = conn.getresponse()
+        body = response.read().decode()
+        check(response.status == status, (path, method, response.status, body))
+        check(response.getheader("Cache-Control") == "no-store", response.getheaders())
+        if status == 200:
+            return metrics_snapshot(body, response.getheader("Content-Type"))
+        if status == 405:
+            check(response.getheader("Allow") == "GET", response.getheaders())
+    finally:
+        conn.close()
+
+
 def test_server(project, lock_hash):
     data = cli("test", project, "--target", TARGET, "--json")
     report = json.loads(data)
@@ -127,6 +161,7 @@ def exercise(binary, finish):
         for path in ["/healthz", "/readyz", "/startupz"]:
             request(address, path, 200)
         request(address, "/unknown", 404)
+        request(address, "/metrics", 404)
         request(address, "/cart/quote", 404)
         request(address, "/healthz", 405, "POST")
         with socket.create_connection(address, timeout=3) as client:
@@ -239,7 +274,11 @@ def exercise_cart(tmp, evidence):
     subprocess.run([Path("target/debug/aion").resolve(), "new", "shop", "--template", "cart-server", "--target", TARGET],
                    cwd=tmp, check=True, timeout=10)
     manifest = project / "aion.toml"
-    manifest.write_text(manifest.read_text().replace("127.0.0.1:8080", "127.0.0.1:0"))
+    with socket.socket() as candidate:
+        candidate.bind(("127.0.0.1", 0))
+        metrics_address = candidate.getsockname()
+    manifest.write_text(manifest.read_text().replace("127.0.0.1:8080", "127.0.0.1:0").replace("/startupz", "/metrics")
+                        + f'metrics_listen = "127.0.0.1:{metrics_address[1]}"\n')
     binary = build(project)
     if evidence:
         evidence.mkdir()
@@ -256,6 +295,18 @@ def exercise_cart(tmp, evidence):
     vectors = json.loads((example / "server/vectors.json").read_text())
     check(vectors["version"] == 1 and vectors["cases"], vectors)
     with running(binary) as (proc, address):
+        check(not any(scrape(metrics_address)["responses"].values()), "Fresh counters are nonzero")
+        scrape(metrics_address, "/healthz", status=404)
+        scrape(metrics_address, method="POST", status=405)
+        request(address, "/metrics", 200)
+        request(address, "/unknown", 404)
+        quote(address, ORDER, 200, {"total_cents": 375})
+        with socket.create_connection(address, timeout=3) as client:
+            client.sendall(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\n")
+            request(address, "/readyz", 200)
+            sample = scrape(metrics_address)
+            check(sample["active_connections"] >= 1 and sample["responses"] ==
+                  {"1xx": 0, "2xx": 1, "3xx": 0, "4xx": 1, "5xx": 0}, sample)
         for case in vectors["cases"]:
             quote(address, json.dumps(case["request"], ensure_ascii=False).encode(),
                   case["status"], case["response"])
@@ -264,8 +315,21 @@ def exercise_cart(tmp, evidence):
         for body in [b"x"*16385, [b"x"*16384, b"x"]]:
             quote(address, body, 413, {"error": "body_too_large"})
         request(address, "/readyz", 200)
-        proc.send_signal(signal.SIGTERM)
-        event(proc, "draining")
+        with socket.create_connection(metrics_address, timeout=3) as idle_scrape:
+            idle_scrape.sendall(b"GET /metrics HTTP/1.1\r\nHost: localhost\r\n")
+            proc.send_signal(signal.SIGTERM)
+            event(proc, "draining")
+            with socket.socket() as sock:
+                sock.settimeout(1)
+                check(sock.connect_ex(metrics_address) != 0, "Metrics listener still reachable during drain")
+    with socket.socket() as occupied:
+        occupied.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        occupied.bind(metrics_address)
+        occupied.listen()
+        conflict = subprocess.run([binary], capture_output=True, timeout=5)
+        check(conflict.returncode == 1 and not conflict.stdout and
+              json.loads(conflict.stderr)["kind"] == "AddrInUse", conflict)
+    print("Loopback metrics, bounded counters, active connections and listener shutdown passed", flush=True)
     source = project / "src/main.aion"
     source.write_text(source.read_text().replace("return 125;", "return 150;"))
     changed = build(project)

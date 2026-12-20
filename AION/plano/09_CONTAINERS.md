@@ -29,6 +29,8 @@ E18 reúne as imagens Linux amd64 e arm64 em um [layout OCI local](../../docs/ad
 
 E19 implementa o [pacote Kubernetes local](../../docs/adr/0017-local-kubernetes.md) do item 6. O teste em kind cobre três réplicas, sondas, tráfego pelo Service, limites no cgroup e logs do encerramento.
 
+E20 adiciona [métricas HTTP por réplica](../../docs/adr/0017-local-kubernetes.md#application-metrics), com um listener loopback habilitado pelo manifesto. A prova em kind compara os contadores antes e depois de tráfego controlado no carrinho.
+
 1. Codex cria projeto `hello-api` com `--template server`.
 2. Linguagem compila serviço mínimo que escuta HTTP (quando biblioteca de rede estiver disponível).
 3. CLI executa checks, testes e auditoria.

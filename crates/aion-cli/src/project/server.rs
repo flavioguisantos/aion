@@ -101,6 +101,7 @@ pub(super) struct Config {
     worker: bool,
     port: u16,
     pod_ipv4: bool,
+    metrics_port: Option<u16>,
     paths: [String; 3],
     grace: u64,
     limit: u64,
@@ -156,6 +157,10 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
             ));
         }
     };
+    let metrics = caps
+        .get_mut("server")
+        .and_then(Value::as_object_mut)
+        .and_then(|c| c.remove("metrics_listen"));
     let address = caps["server"]["network_listen"][0]
         .as_str()
         .ok_or_else(denied)?;
@@ -173,6 +178,22 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
             "pod_ipv4 requires a fixed unprivileged port (1024–65535)",
         ));
     }
+    let metrics_port = metrics
+        .map(|value| {
+            value
+                .as_str()
+                .and_then(|s| s.strip_prefix("127.0.0.1:"))
+                .and_then(|s| s.parse::<u16>().ok())
+                .filter(|p| *p >= 1024 && *p != port && value == format!("127.0.0.1:{p}"))
+                .ok_or_else(|| {
+                    invalid(
+                        MANIFEST,
+                        "E-CAPABILITY-001",
+                        "metrics_listen requires a distinct loopback port (127.0.0.1:1024–65535)",
+                    )
+                })
+        })
+        .transpose()?;
     let product = doc
         .get_mut("products")
         .and_then(|p| p.get_mut("server"))
@@ -227,6 +248,7 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
         worker,
         port,
         pod_ipv4,
+        metrics_port,
         paths,
         grace,
         limit,
@@ -285,6 +307,7 @@ impl Config {
         let Self {
             port,
             pod_ipv4,
+            metrics_port,
             worker,
             paths,
             grace,
@@ -294,7 +317,7 @@ impl Config {
         let source = format!(
             r#"{code}
 fn main() {{
-    let config=aion_server::Config{{port:{port},pod_ipv4:{pod_ipv4},paths:{paths:?},grace_ms:{grace},max_connections:{limit},quote:{callback},worker:{worker}}};
+    let config=aion_server::Config{{port:{port},pod_ipv4:{pod_ipv4},metrics_port:{metrics_port:?},paths:{paths:?},grace_ms:{grace},max_connections:{limit},quote:{callback},worker:{worker}}};
     if let Err(error)=aion_server::run(config,aion::aion_health::<()>) {{
         eprintln!("{{{{\"event\":\"server_error\",\"kind\":\"{{:?}}\"}}}}",error.kind());
         std::process::exit(1);
@@ -308,6 +331,9 @@ fn main() {{
             "cart":self.cart, "max_connections":limit,"grace_ms":grace,
             "probe_paths":paths
         });
+        if let Some(port) = metrics_port {
+            capabilities["metrics_listen"] = json!(format!("127.0.0.1:{port}"));
+        }
         let kubernetes = pod_ipv4.then(|| {
             capabilities["pod_ipv4"] = json!(true);
             kubernetes::Config {
