@@ -196,6 +196,51 @@ fn arm_server_targets_are_explicit_and_native_only() {
 }
 
 #[test]
+fn kubernetes_packaging_requires_a_locked_pod_capability_and_fixed_port() {
+    let p = Project::new();
+    p.run(&["new", "api", "--template", "server"], 0);
+    p.run(&["lock", "api"], 0);
+    let package = [
+        "package",
+        "kubernetes",
+        "api",
+        "--product",
+        "server",
+        "--arch",
+        "amd64",
+        "--json",
+    ];
+    let diagnostics = || {
+        serde_json::from_slice::<Value>(&p.run(&package, 1).stdout).unwrap()["diagnostics"][0]["code"].clone()
+    };
+    assert_eq!(diagnostics(), "E-CAPABILITY-001");
+    let path = p.0.join("api/aion.toml");
+    let source = fs::read_to_string(&path).unwrap();
+    fs::write(&path, format!("{source}pod_ipv4 = true\n")).unwrap();
+    assert_eq!(diagnostics(), "E-LOCK-001");
+    p.run(&["lock", "api"], 0);
+    let audit =
+        serde_json::from_slice::<Value>(&p.run(&["audit", "api", "--json"], 0).stdout).unwrap();
+    assert_eq!(audit["capabilities"]["pod_ipv4"], true);
+    assert_eq!(audit["capabilities"]["network_listen"], "127.0.0.1:8080");
+    for invalid in [
+        format!("{source}pod_ipv4 = false\n"),
+        format!("{}pod_ipv4 = true\n", source.replace(":8080", ":0")),
+        format!("{}pod_ipv4 = true\n", source.replace(":8080", ":80")),
+        format!(
+            "{}pod_ipv4 = true\n",
+            source.replace("127.0.0.1", "0.0.0.0")
+        ),
+    ] {
+        fs::write(&path, invalid).unwrap();
+        assert_eq!(
+            p.check("api", 1)["diagnostics"][0]["code"],
+            "E-CAPABILITY-001"
+        );
+    }
+}
+
+#[test]
 fn server_template_requires_scoped_permissions_and_correct_probes() {
     let p = Project::new();
     p.run(&["new", "hello-api", "--template", "server"], 0);

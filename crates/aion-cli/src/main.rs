@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli|server|cart-server] [--target linux-x86_64|linux-arm64 (servers)]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64|arm64 [--json]\naion package oci-index --amd64 FILE --arm64 FILE --output DIRECTORY [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64|linux-arm64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server|cart-server] [--target linux-x86_64|linux-arm64 (servers)]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64|arm64 [--json]\naion package kubernetes [directory] --product server --arch amd64|arm64 [--json]\naion package oci-index --amd64 FILE --arm64 FILE --output DIRECTORY [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64|linux-arm64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -329,7 +329,7 @@ fn main() -> ExitCode {
                 Err(report) => report.emit(machine, true),
             };
         }
-        ["package", "oci", rest @ ..] => {
+        ["package", package @ ("oci" | "kubernetes"), rest @ ..] => {
             let rest = rest.strip_suffix(&["--json"]).unwrap_or(rest);
             let (dir, flags) = match rest {
                 [dir, flags @ ..] if !dir.starts_with('-') => (*dir, flags),
@@ -343,10 +343,25 @@ fn main() -> ExitCode {
             let Some(target) = project::server::from_arch(arch) else {
                 return usage().emit(machine, true);
             };
-            return match project::server::run(Path::new(dir), target, project::server::Mode::Oci) {
+            let kubernetes = *package == "kubernetes";
+            let mode = if kubernetes {
+                project::server::Mode::Kubernetes
+            } else {
+                project::server::Mode::Oci
+            };
+            return match project::server::run(Path::new(dir), target, mode) {
                 Ok(report) => {
                     if machine {
                         println!("{report}");
+                    } else if kubernetes {
+                        eprintln!(
+                            "Local OCI archive: {}",
+                            report["oci"]["archive"].as_str().unwrap()
+                        );
+                        eprintln!(
+                            "Kubernetes manifests: {}",
+                            report["manifest"].as_str().unwrap()
+                        );
                     } else {
                         eprintln!("Local OCI archive: {}", report["archive"].as_str().unwrap());
                     }

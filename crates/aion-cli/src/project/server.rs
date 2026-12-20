@@ -80,6 +80,7 @@ const RUNTIME_LOCK: &str = include_str!("../../../aion-server/Cargo.lock");
 const RUNTIME_LIB: &str = include_str!("../../../aion-server/src/lib.rs");
 const RUNTIME_WORKER: &str = include_str!("../../../aion-server/src/worker.rs");
 mod audit;
+mod kubernetes;
 mod oci;
 pub(crate) mod oci_index;
 mod osv;
@@ -91,6 +92,7 @@ pub(super) struct Checked {
     target: Target,
     source: String,
     capabilities: Value,
+    kubernetes: Option<kubernetes::Config>,
 }
 
 pub(super) struct Config {
@@ -98,6 +100,7 @@ pub(super) struct Config {
     pub(super) cart: bool,
     worker: bool,
     port: u16,
+    pod_ipv4: bool,
     paths: [String; 3],
     grace: u64,
     limit: u64,
@@ -138,6 +141,21 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
             ));
         }
     };
+    let pod_ipv4 = match caps
+        .get_mut("server")
+        .and_then(Value::as_object_mut)
+        .and_then(|c| c.remove("pod_ipv4"))
+    {
+        None => false,
+        Some(Value::Bool(true)) => true,
+        _ => {
+            return Err(invalid(
+                MANIFEST,
+                "E-CAPABILITY-001",
+                "Expected pod_ipv4 = true or no pod_ipv4 capability",
+            ));
+        }
+    };
     let address = caps["server"]["network_listen"][0]
         .as_str()
         .ok_or_else(denied)?;
@@ -147,6 +165,13 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
         .ok_or_else(denied)?;
     if caps != json!({"server":{"network_listen":[format!("127.0.0.1:{port}")]}}) {
         return Err(denied());
+    }
+    if pod_ipv4 && port < 1024 {
+        return Err(invalid(
+            MANIFEST,
+            "E-CAPABILITY-001",
+            "pod_ipv4 requires a fixed unprivileged port (1024–65535)",
+        ));
     }
     let product = doc
         .get_mut("products")
@@ -201,6 +226,7 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
         cart,
         worker,
         port,
+        pod_ipv4,
         paths,
         grace,
         limit,
@@ -258,6 +284,7 @@ impl Config {
         let code = code.map_err(|ds| errors("src/main.aion", ds))?;
         let Self {
             port,
+            pod_ipv4,
             worker,
             paths,
             grace,
@@ -267,7 +294,7 @@ impl Config {
         let source = format!(
             r#"{code}
 fn main() {{
-    let config=aion_server::Config{{port:{port},paths:{paths:?},grace_ms:{grace},max_connections:{limit},quote:{callback},worker:{worker}}};
+    let config=aion_server::Config{{port:{port},pod_ipv4:{pod_ipv4},paths:{paths:?},grace_ms:{grace},max_connections:{limit},quote:{callback},worker:{worker}}};
     if let Err(error)=aion_server::run(config,aion::aion_health::<()>) {{
         eprintln!("{{{{\"event\":\"server_error\",\"kind\":\"{{:?}}\"}}}}",error.kind());
         std::process::exit(1);
@@ -275,16 +302,25 @@ fn main() {{
 }}
 "#
         );
-        let capabilities = json!({
+        let mut capabilities = json!({
             "network_listen":format!("127.0.0.1:{port}"),
             "worker_store":worker.then_some("receipts"),
             "cart":self.cart, "max_connections":limit,"grace_ms":grace,
             "probe_paths":paths
         });
+        let kubernetes = pod_ipv4.then(|| {
+            capabilities["pod_ipv4"] = json!(true);
+            kubernetes::Config {
+                port: *port,
+                paths: paths.clone(),
+                grace_ms: *grace,
+            }
+        });
         Ok(Checked {
             target: self.target,
             source,
             capabilities,
+            kubernetes,
         })
     }
 }
@@ -294,6 +330,7 @@ pub(crate) enum Mode {
     Dev,
     Test,
     Oci,
+    Kubernetes,
 }
 
 pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
@@ -312,6 +349,18 @@ pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
         ));
     }
     verify_lock(&root, &graph, false, true)?;
+    let kubernetes = if mode == Mode::Kubernetes {
+        Some(server.kubernetes.as_ref().ok_or_else(|| {
+            invalid(
+                MANIFEST,
+                "E-CAPABILITY-001",
+                "Kubernetes packaging requires capabilities.server.pod_ipv4 = true",
+            )
+        })?)
+    } else {
+        None
+    };
+    let static_image = mode == Mode::Oci || kubernetes.is_some();
     let runtime = audit::runtime()?;
     if !platform.native {
         return Err(invalid(
@@ -359,7 +408,7 @@ pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
         "target",
     ]);
     cargo.args(["--target", platform.triple]);
-    if mode == Mode::Oci {
+    if static_image {
         cargo.arg("--release").env("SOURCE_DATE_EPOCH", "0").env(
             "RUSTFLAGS",
             format!(
@@ -388,12 +437,11 @@ pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
         return Err(failed());
     }
     let compiled = work.0.join("target").join(platform.triple);
-    if mode == Mode::Oci {
+    if static_image {
         let executable = work.0.join("server");
         fs::copy(compiled.join("release/aion-server"), &executable).map_err(|_| failed())?;
         platform.check_elf(&executable)?;
         oci::check_static(&work.0)?;
-        let checks = smoke::exercise(&work.0, &executable, &server.capabilities)?;
         let inventory = sbom::generate(&graph.lock, &runtime, target)?;
         return oci::package(
             &root,
@@ -401,8 +449,8 @@ pub(crate) fn run(dir: &Path, target: &str, mode: Mode) -> Result<Value> {
             &id,
             &graph.lock,
             &inventory,
-            &checks,
-            platform,
+            server,
+            kubernetes,
         );
     }
     let executable = compiled.join("debug/aion-server");

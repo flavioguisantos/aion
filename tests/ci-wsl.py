@@ -44,6 +44,7 @@ def main():
                 subprocess.run(["cargo", *args], cwd=Path(tmp) / "crates/aion-server", env=env, check=True)
             subprocess.run(["python3", "tests/server_http.py", "--evidence", "evidence"], cwd=tmp, env=env, check=True)
             subprocess.run(["python3", "tests/oci.py"], cwd=tmp, env=env, check=True)
+            subprocess.run(["python3", "tests/kubernetes.py"], cwd=tmp, env=env, check=True)
 
 
 if __name__ == "__main__":

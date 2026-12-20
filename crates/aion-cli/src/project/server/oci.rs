@@ -1,6 +1,6 @@
 //! Package one compiler-owned static executable in a scratch OCI image.
 use super::super::release::tool;
-use super::{Result, Stage, Target, fs, hash, invalid, io, output_parent};
+use super::{Checked, Result, Stage, fs, hash, invalid, io, kubernetes, output_parent, smoke};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -55,9 +55,11 @@ pub(super) fn package(
     id: &str,
     lock: &str,
     inventory: &str,
-    checks: &[&str],
-    platform: Target,
+    server: &Checked,
+    kubernetes: Option<&kubernetes::Config>,
 ) -> Result<Value> {
+    let checks = smoke::exercise(work, &work.join("server"), &server.capabilities)?;
+    let platform = server.target;
     let target = platform.id;
     let layout = work.join("image");
     fs::create_dir_all(layout.join("blobs/sha256")).map_err(|_| io("image"))?;
@@ -106,6 +108,25 @@ pub(super) fn package(
     fs::write(stage.0.join("image.tar"), bytes).map_err(|_| io("out"))?;
     fs::write(stage.0.join("sbom.cdx.json"), inventory).map_err(|_| io("out"))?;
     fs::write(stage.0.join("report.json"), format!("{report:#}\n")).map_err(|_| io("out"))?;
+    let report = if let Some(config) = kubernetes {
+        let manifest = config.render(&tag, platform.arch);
+        let manifest = format!("{manifest:#}\n");
+        fs::write(stage.0.join("kubernetes.json"), &manifest).map_err(|_| io("kubernetes.json"))?;
+        let report = json!({
+            "schema_version":"1.0",
+            "manifest":format!("{directory}/kubernetes.json"),
+            "manifest_sha256":hash(manifest.as_bytes()),
+            "oci":report
+        });
+        fs::write(
+            stage.0.join("kubernetes-report.json"),
+            format!("{report:#}\n"),
+        )
+        .map_err(|_| io("kubernetes-report.json"))?;
+        report
+    } else {
+        report
+    };
     fs::rename(&stage.0, parent.join(id)).map_err(|_| io("out"))?;
     Ok(report)
 }

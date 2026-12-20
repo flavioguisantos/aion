@@ -17,6 +17,9 @@ E18 compõe um [índice OCI local](../../docs/adr/0027-linux-server-targets.md#e
 - Base images por digest, não apenas tag mutável.
 
 ## 25.2 Kubernetes
+
+E19 implementa o [pacote local experimental](../../docs/adr/0017-local-kubernetes.md) com Deployment, Service ClusterIP, ServiceAccount e NetworkPolicy. O servidor em modo Pod escuta no seu IPv4, com autorização explícita no manifesto AION. O cluster kind descartável da CI verifica as réplicas, os limites e o encerramento.
+
 Templates gerados com:
 - Deployment, Service, ConfigMap, Secret **referenciado** (não valor secreto em YAML);
 - requests/limits CPU/RAM, liveness/readiness/startup probes;

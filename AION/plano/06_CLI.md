@@ -11,7 +11,7 @@ aion test --all
 aion build --profile release --target linux-x86_64
 aion audit
 aion package oci
-aion package k8s
+aion package kubernetes --product server --arch amd64
 aion add some-library
 aion mcp serve --transport stdio
 ```

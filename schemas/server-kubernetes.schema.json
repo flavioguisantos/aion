@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AION experimental local Kubernetes bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "manifest", "manifest_sha256", "oci"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "manifest": {"type": "string", "pattern": "^out/server/linux-(x86_64|arm64)/oci/[0-9]+-[0-9]+/kubernetes[.]json$"},
+    "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "oci": {"$ref": "server-oci.schema.json"}
+  }
+}

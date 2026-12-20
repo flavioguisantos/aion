@@ -53,6 +53,19 @@ aion package oci-index --amd64 amd64/image.tar --arm64 arm64/image.tar --output 
 
 The resulting `index.json` lists Linux amd64 and arm64. Both manifests and their blobs are available under `blobs/sha256/`. Assembly runs offline on Windows or Linux and reads the existing archives without rebuilding them.
 
+### Local Kubernetes bundle
+
+Add `pod_ipv4 = true` under `[capabilities.server]` in `hello-api/aion.toml`. Keep the default fixed port 8080 available during packaging, or declare another port from 1024 to 65535.
+
+```sh
+aion lock hello-api
+aion package kubernetes hello-api --product server --arch amd64 --json
+```
+
+The [bundle report](docs/adr/0017-local-kubernetes.md) locates the image and manifest. Load `image.tar` with `kind load image-archive` into a disposable cluster, then apply `kubernetes.json` using that cluster's explicit kubeconfig and a dedicated namespace. The generated Deployment starts three replicas behind an internal Service with startup, readiness and liveness probes. The CLI's default server invocation still listens on loopback. CI retains the admitted cluster test results and lifecycle logs.
+
+### Server checks
+
 The [CycloneDX SBOM](docs/adr/0016-server-sbom.md) covers the locked AION and Cargo dependencies. Each server build writes `sbom.cdx.json` next to the executable and records its SHA-256 in `report.json`.
 
 The [offline audit](docs/adr/0031-server-audit.md) checks the project lock, permissions and runtime inventory. To [check for known vulnerabilities](docs/adr/0033-server-advisories.md), prepare a fresh local index with Python 3.11+ from the repository root. Use a new output path on each refresh.

@@ -18,6 +18,8 @@ Responses are JSON with no-store caching. Success returns `{"status":"ok"}` and 
 
 ## Decisions
 
+[ADR-0017](0017-local-kubernetes.md) adds an opt-in Pod IPv4 listener alongside the original loopback invocation described here.
+
 Use Hyper with a single-threaded Tokio runtime instead of implementing an HTTP parser in the compiler. The separate Rust workspace has its own lockfile. The CLI embeds its sources and compiles a checked single AION module with Cargo offline in a private temporary directory. A 180-second build timeout applies. The server requires a std project with no AION dependencies, the Linux target, an exact project lock at build time and a single explicit loopback address. Port zero requests an ephemeral port. No wildcard address, environment override or automatic fallback is accepted.
 
 The three distinct paths must be one segment of 1–63 ASCII letters, digits, underscores or hyphens. The connection limit is 1–256 (default 32). The accept loop pauses at capacity. Each connection has a five-second timeout, a 32-header limit and a 16 KiB HTTP buffer limit. The grace period is 1–30000 ms (default 2000).

@@ -31,6 +31,7 @@ aion build --target android-arm64 --package aab
 aion build --target ios-arm64 --package app
 aion package oci --product server --arch amd64
 aion package oci-index --amd64 amd64/image.tar --arm64 arm64/image.tar --output image
+aion package kubernetes --product server --arch amd64
 aion run --product server --target linux-x86_64
 aion dev --product web --target wasm32-web --host 127.0.0.1 --port 5173
 aion dev --product server --watch

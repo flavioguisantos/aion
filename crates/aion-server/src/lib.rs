@@ -1,4 +1,4 @@
-//! Loopback HTTP and local delivery adapters for AION's Linux server target.
+//! HTTP and local delivery adapters for AION's Linux server target.
 #![cfg(target_os = "linux")]
 
 mod worker;
@@ -24,6 +24,7 @@ pub type Quote = fn(i32, i32, i32) -> Result<i32, &'static str>;
 #[derive(Clone, Copy)]
 pub struct Config {
     pub worker: bool,
+    pub pod_ipv4: bool,
     pub quote: Option<Quote>,
     pub port: u16,
     pub max_connections: usize,
@@ -212,10 +213,10 @@ fn reply(method: &Method, path: &str, paths: [&str; 3], health: Health) -> Respo
         .expect("fixed response headers")
 }
 
-async fn serve(config: Config, health: Health) -> io::Result<()> {
+async fn serve(config: Config, address: Ipv4Addr, health: Health) -> io::Result<()> {
     let mut term = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port)).await?;
+    let listener = TcpListener::bind((address, config.port)).await?;
     let mut tasks = JoinSet::new();
     println!(
         "{{\"event\":\"listening\",\"address\":\"{}\"}}",
@@ -259,6 +260,13 @@ async fn serve(config: Config, health: Health) -> io::Result<()> {
     Ok(())
 }
 
+fn pod_address(value: Option<&str>) -> io::Result<Ipv4Addr> {
+    value
+        .and_then(|s| s.parse::<Ipv4Addr>().ok())
+        .filter(|ip| (1..=223).contains(&ip.octets()[0]) && !ip.is_loopback())
+        .ok_or_else(|| io::ErrorKind::InvalidInput.into())
+}
+
 pub fn run(config: Config, health: Health) -> io::Result<()> {
     let status = std::fs::read_to_string("/proc/self/status")?;
     let uid = status
@@ -273,25 +281,45 @@ pub fn run(config: Config, health: Health) -> io::Result<()> {
         ));
     };
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if !args.is_empty() {
-        if let [flag, id] = &args[..]
-            && flag == "--worker"
-            && config.worker
-            && let Some(quote) = config.quote
-        {
+    let address = match args.as_slice() {
+        [] => Ipv4Addr::LOCALHOST,
+        [flag] if flag == "--pod" && config.pod_ipv4 => {
+            pod_address(std::env::var("AION_POD_IP").ok().as_deref())?
+        }
+        [flag, id] if flag == "--worker" && config.worker => {
+            let quote = config.quote.ok_or(io::ErrorKind::InvalidInput)?;
             return worker::run(id.to_str().unwrap_or_default(), uid, quote);
         }
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
+        _ => return Err(io::ErrorKind::InvalidInput.into()),
+    };
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?
-        .block_on(serve(config, health))
+        .block_on(serve(config, address, health))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pod_binding_requires_a_unicast_non_loopback_ipv4_address() {
+        for invalid in [
+            None,
+            Some("bad"),
+            Some("0.0.0.0"),
+            Some("0.1.2.3"),
+            Some("127.0.0.2"),
+            Some("224.0.0.1"),
+            Some("255.255.255.255"),
+            Some("::1"),
+        ] {
+            assert!(pod_address(invalid).is_err());
+        }
+        assert_eq!(
+            pod_address(Some("10.244.0.2")).unwrap(),
+            Ipv4Addr::new(10, 244, 0, 2)
+        );
+    }
     #[test]
     fn cart_rejects_ambiguous_and_oversized_inputs() {
         let item = json!({"product_id":1,"quantity":2});

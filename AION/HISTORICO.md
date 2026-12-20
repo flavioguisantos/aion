@@ -265,3 +265,15 @@ No Windows, o Python padrão 3.10.19 não incluiu tomllib. A suíte completa `te
 [CI de b83c6cc](https://github.com/flavioguisantos/aion/actions/runs/50702344882) aprovada no Windows, Linux amd64, Linux arm64 e no job de composição. Os dois Linux passaram o teste em Docker. Baixados os dois arquivos OCI nativos e o layout da CI em `target/e18/50702344882/`. `tests/oci_index.py` passou com essas entradas no Windows. Os oito arquivos gerados coincidiram byte a byte com o artefato da CI. SHA-256 do índice: `7ebf1e483d15bd2a797f1f8adb4a1b80265d39585d9ca095c67e67406e895ae7`.
 
 Durante a revisão, o GitHub indicou depreciação de Node 20 no download introduzido pela E18. Fixado [download-artifact v8.0.2](https://github.com/actions/download-artifact/releases/tag/v8.0.2) por SHA para usar Node 24. A ação de checkout existente segue fora do escopo. M4 parcial. Próxima tarefa E19, Kubernetes local.
+
+## Registro 30 · 2026-12-20 · Codex · E19
+
+Fechamento E18 confirmado em a31b394 no origin/main com [os quatro jobs aprovados](https://github.com/flavioguisantos/aion/actions/runs/50702837499). Conferidos memória 42, controle e §§0/9/15/25. Delegada a implementação E19 ao GPT-6.2 Sol, esforço alto, para integrar servidor, réplicas, sondas, limites e encerramento em cluster de teste isolado.
+
+O catálogo da sessão não expôs ferramentas Context7. Consultadas as referências oficiais de [sondas](https://kubernetes.io/docs/concepts/workloads/pods/probes/), [ciclo dos Pods](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/), [recursos](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/) e [tipo de cluster kind](https://kind.sigs.k8s.io/docs/user/quick-start/).
+
+Escolhido `aion package kubernetes [DIR] --product server --arch amd64|arm64`, integrando manifests à saída do pacote OCI. A capacidade `pod_ipv4 = true` autoriza o modo explícito `--pod`, que lê o IPv4 do Pod pela Downward API. Sem esse modo, o servidor inicia em loopback. A distribuição WSL isolada não possui Docker, Podman, kind ou kubectl. O Windows expõe kubectl, sem kind ou Docker detectáveis. O teste de cluster fica em um executor descartável da CI, sem usar contextos preexistentes.
+
+Implementados pacote, schemas, ADR-0017, workflow e testes. O relatório Kubernetes 1.0 registra o manifesto, o hash e o relatório OCI. A prova em kind testa Deployment com três réplicas, Service, sondas, limites aplicados em cgroup v2, logs e SIGTERM. Consultado o [suporte a NetworkPolicy do kind](https://github.com/kubernetes-sigs/kind/releases/tag/v0.24.0). O teste de Service parte do próprio nó kind. A política é validada pela API, sem teste de isolamento do tráfego.
+
+No Ubuntu isolado, passaram a suíte CLI com a E19, Clippy, três testes do adaptador, HTTP e worker. O teste local do pacote e as regressões OCI continuam em curso. No Windows, a primeira execução escolheu Python antigo sem tomllib. A suíte usando Python 3.13 passou, mas o Cargo reaproveitou um binário de teste anterior. A confirmação em target limpo segue em curso.

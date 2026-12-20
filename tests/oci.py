@@ -123,6 +123,10 @@ def main():
         server = project / "extracted"
         server.write_bytes(inspect_image(image, report))
         server.chmod(0o555)
+        denied = subprocess.run([server, "--pod"], env={"AION_POD_IP": "10.244.0.2"},
+                                capture_output=True, timeout=3)
+        check(denied.returncode == 1 and json.loads(denied.stderr)
+              == {"event": "server_error", "kind": "InvalidInput"}, denied)
         with running(server) as (proc, address):
             request(address, "/healthz", 200)
             proc.send_signal(signal.SIGTERM)
