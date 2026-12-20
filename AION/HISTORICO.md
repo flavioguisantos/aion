@@ -257,3 +257,11 @@ P06 confirmada em b783cde no origin/main com [CI aprovada](https://github.com/fl
 A CLI monta o índice de forma determinística, confere o encadeamento dos descritores aos blobs e grava o layout em um diretório novo. Atualizados testes, workflow CI, README, especificação, ADR-0027 e planos §§9/19/25. O workflow combina os arquivos validados pelo Docker em cada host nativo e retém o layout por 14 dias. Sem envio a registry.
 
 No Windows, o Python padrão 3.10.19 não incluiu tomllib. A suíte completa `tests/ci.ps1 -Python <Python 3.13>` passou com o Python 3.13.13 já instalado, incluindo formatação, build, Clippy, 45 testes Rust, contratos e teste do índice. Também passou a combinação do OCI amd64 da E16 com um fixture ARM64. A primeira rodada no WSL encontrou uma falha de Clippy corrigida antes da nova execução. O teste da combinação de dois arquivos nativos e Docker ARM64 depende da CI remota.
+
+`tests/ci-wsl.py --m4` passou integralmente no Ubuntu isolado. Foram 47 testes Rust do workspace e dois do adaptador, contratos, dois builds OCI idênticos e regressões Linux, WASI, HTTP e worker. `git diff --cached --check` passou. O push de b83c6cc foi confirmado em origin/main. [CI da E18](https://github.com/flavioguisantos/aion/actions/runs/50702344882) em curso.
+
+## Registro 29 · 2026-12-20 · Codex · Fechamento E18
+
+[CI de b83c6cc](https://github.com/flavioguisantos/aion/actions/runs/50702344882) aprovada no Windows, Linux amd64, Linux arm64 e no job de composição. Os dois Linux passaram o teste em Docker. Baixados os dois arquivos OCI nativos e o layout da CI em `target/e18/50702344882/`. `tests/oci_index.py` passou com essas entradas no Windows. Os oito arquivos gerados coincidiram byte a byte com o artefato da CI. SHA-256 do índice: `7ebf1e483d15bd2a797f1f8adb4a1b80265d39585d9ca095c67e67406e895ae7`.
+
+Durante a revisão, o GitHub indicou depreciação de Node 20 no download introduzido pela E18. Fixado [download-artifact v8.0.2](https://github.com/actions/download-artifact/releases/tag/v8.0.2) por SHA para usar Node 24. A ação de checkout existente segue fora do escopo. M4 parcial. Próxima tarefa E19, Kubernetes local.
