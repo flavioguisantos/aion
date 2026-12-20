@@ -8,9 +8,17 @@
       "required": ["capabilities"],
       "properties": {
         "project": { "properties": { "kind": { "const": "server" }, "profile": { "const": "std" } } },
-        "products": { "required": ["server"] },
-        "dependencies": { "maxProperties": 0 }
-      }
+        "products": { "required": ["server"] }
+      },
+      "if": { "properties": { "products": { "properties": { "server": { "required": ["cart"] } } } } },
+      "then": {
+        "required": ["dependencies"],
+        "properties": { "dependencies": {
+          "required": ["pricing"], "maxProperties": 1,
+          "properties": { "pricing": { "properties": { "path": { "const": "packages/pricing" } } } }
+        } }
+      },
+      "else": { "properties": { "dependencies": { "maxProperties": 0 } } }
     }
   ],
   "$defs": { "probe": { "type": "string", "pattern": "^/[A-Za-z0-9_-]{1,63}$" } },
@@ -112,6 +120,7 @@
           "additionalProperties": false,
           "properties": {
             "kind": { "const": "server" },
+            "cart": { "const": true },
             "entry": { "const": "src/main.aion" },
             "targets": { "const": ["linux-x86_64"] },
             "health_path": { "$ref": "#/$defs/probe" },

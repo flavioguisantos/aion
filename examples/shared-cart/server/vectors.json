@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "cases": [
+    {"request":{"items":[{"product_id":1,"quantity":3}]},"status":200,"response":{"total_cents":375}},
+    {"request":{"items":[{"product_id":1,"quantity":0}]},"status":200,"response":{"total_cents":0}},
+    {"request":{"items":[{"product_id":1,"quantity":2},{"product_id":2,"quantity":3}],"total_cents":1000,"reference":"ação 🛒"},"status":200,"response":{"reference":"ação 🛒","total_cents":1000}},
+    {"request":{"items":[{"product_id":1,"quantity":3}],"total_cents":1},"status":409,"response":{"error":"total_mismatch"}},
+    {"request":{"items":[{"product_id":1,"quantity":3,"unit_price":1}]},"status":400,"response":{"error":"invalid_cart"}},
+    {"request":{"items":[]},"status":400,"response":{"error":"invalid_cart"}},
+    {"request":{"items":[{"product_id":3,"quantity":1}]},"status":422,"response":{"error":"E-DOMAIN-UNKNOWN_PRODUCT"}},
+    {"request":{"items":[{"product_id":1,"quantity":-1}]},"status":422,"response":{"error":"E-DOMAIN-NEGATIVE_QUANTITY"}},
+    {"request":{"items":[{"product_id":1,"quantity":17179870}]},"status":422,"response":{"error":"E-OVERFLOW"}},
+    {"request":{"items":[{"product_id":1,"quantity":17179869},{"product_id":1,"quantity":1}]},"status":422,"response":{"error":"E-OVERFLOW"}}
+  ]
+}

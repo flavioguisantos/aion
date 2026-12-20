@@ -1,11 +1,13 @@
 //! Loopback-only HTTP adapter for AION's experimental Linux server target.
 #![cfg(target_os = "linux")]
 
-use http_body_util::Full;
+use http_body_util::{BodyExt, Full, Limited};
 use hyper::{
     Method, Response, StatusCode, body::Bytes, header, server::conn::http1, service::service_fn,
 };
 use hyper_util::rt::TokioIo;
+use serde::Deserialize;
+use serde_json::{Value, json};
 use std::{convert::Infallible, io, net::Ipv4Addr, time::Duration};
 use tokio::{
     net::TcpListener,
@@ -15,13 +17,146 @@ use tokio::{
 };
 
 pub type Health = fn() -> Result<bool, &'static str>;
+pub type Quote = fn(i32, i32, i32) -> Result<i32, &'static str>;
 
 #[derive(Clone, Copy)]
 pub struct Config {
+    pub quote: Option<Quote>,
     pub port: u16,
     pub max_connections: usize,
     pub grace_ms: u64,
     pub paths: [&'static str; 3],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Line {
+    product_id: i32,
+    quantity: i32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cart {
+    items: Vec<Line>,
+    #[serde(default, deserialize_with = "present")]
+    total_cents: Option<i32>,
+    #[serde(default, deserialize_with = "present")]
+    reference: Option<String>,
+}
+
+// Missing is allowed. Explicit null must not suppress a total comparison.
+fn present<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+type Problem = (StatusCode, &'static str);
+fn calculate(bytes: &[u8], quote: Quote) -> Result<Value, Problem> {
+    let invalid = (StatusCode::BAD_REQUEST, "invalid_cart");
+    // Serde structs also accept positional arrays. Require named fields at both levels.
+    let shape: Value = serde_json::from_slice(bytes).map_err(|_| invalid)?;
+    let items = shape
+        .get("items")
+        .and_then(Value::as_array)
+        .ok_or(invalid)?;
+    if !(1..=100).contains(&items.len()) || !items.iter().all(Value::is_object) {
+        return Err(invalid);
+    }
+    let cart: Cart = serde_json::from_slice(bytes).map_err(|_| invalid)?;
+    if cart
+        .reference
+        .as_ref()
+        .is_some_and(|s| s.chars().count() > 64)
+    {
+        return Err(invalid);
+    }
+    let mut total = 0;
+    for item in cart.items {
+        total = quote(item.product_id, item.quantity, total)
+            .map_err(|code| (StatusCode::UNPROCESSABLE_ENTITY, code))?;
+    }
+    if cart.total_cents.is_some_and(|claimed| claimed != total) {
+        return Err((StatusCode::CONFLICT, "total_mismatch"));
+    }
+    let mut data = json!({"total_cents":total});
+    if let Some(reference) = cart.reference {
+        data["reference"] = json!(reference);
+    }
+    Ok(data)
+}
+
+const BODY_LIMIT: usize = 16 * 1024;
+async fn cart_request(
+    req: hyper::Request<hyper::body::Incoming>,
+    quote: Quote,
+) -> Result<Value, Problem> {
+    if req.method() != Method::POST {
+        return Err((StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed"));
+    }
+    let headers = req.headers();
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if headers.contains_key(header::CONTENT_ENCODING)
+        || headers.get_all(header::CONTENT_TYPE).iter().count() != 1
+        || !content_type
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .eq_ignore_ascii_case("application/json")
+    {
+        return Err((StatusCode::UNSUPPORTED_MEDIA_TYPE, "expected_json"));
+    }
+    let too_large = (StatusCode::PAYLOAD_TOO_LARGE, "body_too_large");
+    if headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|h| h.to_str().ok()?.parse::<u64>().ok())
+        .is_some_and(|len| len > BODY_LIMIT as u64)
+    {
+        return Err(too_large);
+    }
+    let bytes = Limited::new(req.into_body(), BODY_LIMIT)
+        .collect()
+        .await
+        .map_err(|error| {
+            if error.is::<http_body_util::LengthLimitError>() {
+                too_large
+            } else {
+                (StatusCode::BAD_REQUEST, "invalid_body")
+            }
+        })?
+        .to_bytes();
+    calculate(&bytes, quote)
+}
+
+async fn dispatch(
+    req: hyper::Request<hyper::body::Incoming>,
+    config: Config,
+    health: Health,
+) -> Response<Full<Bytes>> {
+    if let Some(quote) = config.quote
+        && req.uri().path() == "/cart/quote"
+    {
+        let (status, body) = match cart_request(req, quote).await {
+            Ok(data) => (StatusCode::OK, data),
+            Err((status, code)) => (status, json!({"error":code})),
+        };
+        let mut response = Response::builder()
+            .status(status)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::CACHE_CONTROL, "no-store");
+        if status == StatusCode::METHOD_NOT_ALLOWED {
+            response = response.header(header::ALLOW, "POST");
+        }
+        return response
+            .body(Full::new(Bytes::from(body.to_string())))
+            .expect("fixed response headers");
+    }
+    reply(req.method(), req.uri().path(), config.paths, health)
 }
 
 fn reply(method: &Method, path: &str, paths: [&str; 3], health: Health) -> Response<Full<Bytes>> {
@@ -71,7 +206,7 @@ async fn serve(config: Config, health: Health) -> io::Result<()> {
                 let (stream,_)=client?;
                 tasks.spawn(async move {
                     let service=service_fn(move |req:hyper::Request<hyper::body::Incoming>|async move{
-                        Ok::<_,Infallible>(reply(req.method(),req.uri().path(),config.paths,health))
+                        Ok::<_,Infallible>(dispatch(req,config,health).await)
                     });
                     let conn=http1::Builder::new().keep_alive(false).max_headers(32).max_buf_size(16384)
                         .serve_connection(TokioIo::new(stream),service);
@@ -121,6 +256,23 @@ pub fn run(config: Config, health: Health) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cart_rejects_ambiguous_and_oversized_inputs() {
+        let item = json!({"product_id":1,"quantity":2});
+        for input in [
+            r#"{"items":[{"product_id":1,"quantity":1,"quantity":2}]}"#.to_owned(),
+            json!({"items":[[1,2]]}).to_string(),
+            json!({"items":[item],"total_cents":null}).to_string(),
+            json!({"items":[item],"reference":"é".repeat(65)}).to_string(),
+            json!({"items":vec![item;101]}).to_string(),
+        ] {
+            assert_eq!(
+                calculate(input.as_bytes(), |_, _, _| panic!()),
+                Err((StatusCode::BAD_REQUEST, "invalid_cart"))
+            );
+        }
+    }
+
     #[test]
     fn probes_fail_closed_and_startup_is_independent() {
         let paths = ["/live", "/ready", "/started"];

@@ -1,0 +1,27 @@
+schema_version = "1.0"
+
+[package]
+name = "hello"
+version = "0.1.0"
+edition = "v0"
+
+[project]
+kind = "server"
+profile = "std"
+
+[products.server]
+kind = "server"
+entry = "src/main.aion"
+targets = ["linux-x86_64"]
+health_path = "/healthz"
+ready_path = "/readyz"
+startup_path = "/startupz"
+grace_ms = 2000
+max_connections = 32
+cart = true
+
+[dependencies]
+pricing = { path = "packages/pricing", version = "0.1.0" }
+
+[capabilities.server]
+network_listen = ["127.0.0.1:8080"]

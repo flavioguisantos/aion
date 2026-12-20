@@ -64,6 +64,37 @@ fn create_check_and_preserve_user_work() {
 }
 
 #[test]
+fn cart_requires_locked_pricing_and_public_handlers() {
+    let p = Project::new();
+    p.run(&["new", "shop", "--template", "cart-server"], 0);
+    p.run(&["lock", "shop"], 0);
+    p.run(&["check", "shop", "--locked"], 0);
+    for (file, old, new) in [
+        ("src/main.aion", "pub fn quote", "fn quote"),
+        ("src/main.aion", "import pricing::total;", ""),
+        ("aion.toml", "cart = true", "cart = false"),
+        ("aion.toml", "cart = true", ""),
+        ("packages/pricing/src/lib.aion", "pub fn total", "fn total"),
+    ] {
+        let path = p.0.join("shop").join(file);
+        let source = fs::read_to_string(&path).unwrap();
+        fs::write(&path, source.replace(old, new)).unwrap();
+        assert_ne!(p.check("shop", 1)["diagnostics"][0]["code"], "E-LOCK-001");
+        fs::write(path, source).unwrap();
+    }
+    let path = p.0.join("shop/packages/pricing/src/lib.aion");
+    fs::write(
+        &path,
+        fs::read_to_string(&path)
+            .unwrap()
+            .replace("quantity * cents", "quantity + cents"),
+    )
+    .unwrap();
+    assert_eq!(p.check("shop", 1)["diagnostics"][0]["code"], "E-LOCK-001");
+    p.run(&["check", "shop", "--locked"], 1);
+}
+
+#[test]
 fn server_template_requires_scoped_permissions_and_correct_probes() {
     let p = Project::new();
     p.run(&["new", "hello-api", "--template", "server"], 0);

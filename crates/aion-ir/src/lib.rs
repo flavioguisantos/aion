@@ -4,7 +4,7 @@ use aion_syntax::{
     Span,
     m1::{self, Exit, Expr, ExprKind, Statement, Type},
 };
-pub use resource::emit_resource_module;
+pub use resource::{emit_resource_module, emit_with_scalar_library};
 use std::{collections::BTreeMap, fmt::Write};
 
 #[derive(Clone, Debug)]

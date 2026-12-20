@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 28 · 2026-12-20 · M4 parcial, E09 validada · [Registro 17](HISTORICO.md)**
+**Revisão 29 · 2026-12-20 · M4 parcial, E10 validada · [Registro 18](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -18,8 +18,9 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E06 publicada em 64a821e** — [carrinho compartilhado](../examples/shared-cart/README.md) com perfis e adaptadores experimentais Linux e WASI. CI aprovada.
 - **E07 publicada em 87d49bc** — [gate experimental](../docs/adr/0021-release-gate.md) com candidatos reproduzíveis no Ubuntu isolado e bloqueio de teste falho. CI aprovada.
 - **E08 publicada em 72444c9** — [M3 experimental concluído](plano/29_ROADMAP.md). Liberação determinística para módulo único com host Rust em Linux e WASI. CI aprovada.
-- **E09 validada localmente** — [Servidor HTTP de desenvolvimento](../docs/adr/0010-http-lifecycle.md) local no Linux GNU x86_64. 40 testes Windows e 43 Ubuntu. Regressão completa no WSL com tests/ci-wsl.py --m4. Registrar SHA e CI na próxima revisão conforme D12.
-- **Próxima tarefa E10 · M4** — cálculo de pedidos com preços do servidor conforme [§17.5](plano/17_TARGETS.md). Ver [controle](CONTROLE.md) e [§9](plano/09_CONTAINERS.md) para demais critérios.
+- **E09 publicada em 640df3a** — [Servidor HTTP de desenvolvimento](../docs/adr/0010-http-lifecycle.md) local no Linux GNU x86_64. CI aprovada.
+- **E10 validada localmente** — [Cotação com preços do servidor](../docs/adr/0024-cart-contract.md) e pricing compartilhado. 41 testes Windows, 45 Ubuntu e dez vetores HTTP. Regressão completa no WSL com tests/ci-wsl.py --m4. Registrar SHA e CI na próxima revisão conforme D12.
+- **Próxima tarefa E11 · M4** — worker idempotente com teste de entrega repetida. Ver [controle](CONTROLE.md) e [§9](plano/09_CONTAINERS.md) para demais critérios.
 
 ## Regra permanente D12 — commit e push por fase
 

@@ -1,4 +1,6 @@
-# Shared cart · M3 linked project
+# Shared cart · M3 linked project and M4 HTTP example
+
+Generate the [HTTP example](../../docs/adr/0024-cart-contract.md) with `aion new shop --template cart-server`. The generator combines the [server files](server/) and the same pricing package used below. Run the build in the generated project. The [HTTP vectors](server/vectors.json) are independent of the CLI release suite.
 
 The [entry point](src/main.aion) imports [pricing](packages/pricing/src/lib.aion) from a local core library. The [manifest](aion.toml) selects both targets. The [lock](aion.lock) pins the normalized sources. A zero quantity or price is valid. A negative quantity takes precedence over a negative price. A product above 2147483647 cents reports E-OVERFLOW.
 

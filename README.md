@@ -33,6 +33,12 @@ aion build hello-api --profile dev --target linux-x86_64 --json
 
 Run the reported artifact relative to the project directory. The default [manifest](templates/server/aion.toml) permits only 127.0.0.1 on port 8080. Use `curl http://127.0.0.1:8080/healthz` in a second terminal. Ctrl+C or SIGTERM starts shutdown. See [the HTTP contract](docs/adr/0010-http-lifecycle.md) for limits. This development build is local and unsigned.
 
+For [cart quotes](docs/adr/0024-cart-contract.md), stop hello-api and repeat the steps above using `aion new shop --template cart-server` and the directory `shop`. With the new artifact running, the following request returns `{"total_cents":375}`. A conflicting total returns HTTP 409.
+
+```sh
+curl --json '{"items":[{"product_id":1,"quantity":3}]}' http://127.0.0.1:8080/cart/quote
+```
+
 The experimental [release gate](docs/adr/0021-release-gate.md) runs generated programs. Use it only with reviewed projects in an isolated Linux x86_64 environment. It creates unsigned local candidates for Linux and WASI. Distribution remains disabled.
 
 The [cart project](tests/projects/cart/aion.toml) imports a public function from [pricing](tests/projects/cart/packages/pricing/src/lib.aion). After reviewing intentional changes, run `aion lock tests/projects/cart` to refresh the [local lockfile](docs/adr/0007-package-integrity.md). Commit it alongside the manifests and sources.

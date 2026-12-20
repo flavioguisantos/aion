@@ -1,0 +1,16 @@
+module hello;
+import pricing::total;
+
+pub fn health() -> bool {
+    return true;
+}
+
+fn unit_price(product_id: i32) -> i32 {
+    reject product_id < 1 with UNKNOWN_PRODUCT;
+    reject 2 < product_id with UNKNOWN_PRODUCT;
+    if product_id == 1 { return 125; } else { return 250; }
+}
+
+pub fn quote(product_id: i32, quantity: i32, subtotal: i32) -> i32 {
+    return subtotal + total(quantity, unit_price(product_id));
+}

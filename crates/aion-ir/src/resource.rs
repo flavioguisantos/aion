@@ -1,4 +1,4 @@
-//! Experimental single-module backend. Rust owns each host payload and lowers
+//! Experimental Rust backend. Rust owns each host payload and lowers
 //! moves, checked exits and scope cleanup. No raw handles enter AION expressions.
 use aion_syntax::{
     Diagnostic, Span,
@@ -127,6 +127,35 @@ impl<'a> Emitter<'a> {
 /// Emit a Rust module for an explicitly supplied host resource type. Accept
 /// source only, so all interpolated identifiers pass through the AION lexer.
 pub fn emit_resource_module(source: &str) -> Result<String, Vec<Diagnostic>> {
+    let module = parse_bounded(source)?;
+    aion_syntax::check_module(&module)?;
+    emit(&module, &BTreeMap::new()).map(|(code, _)| code)
+}
+
+/// Link one checked leaf library. Imported functions exchange only scalars.
+pub fn emit_with_scalar_library(source: &str, library: &str) -> Result<String, Vec<Diagnostic>> {
+    let leaf = parse_bounded(library)?;
+    aion_syntax::check_module(&leaf)?;
+    let module = parse_bounded(source)?;
+    aion_syntax::check_with_dependencies(&module, &BTreeMap::from([(leaf.name.text, &leaf)]))?;
+    let scalar = |t: Type| matches!(t, Type::I32 | Type::Bool);
+    for (_, symbol) in &module.imports {
+        if leaf.functions.iter().any(|f| {
+            f.name.text == symbol.text
+                && (!scalar(f.result) || f.params.iter().any(|(_, ty)| !scalar(*ty)))
+        }) {
+            return Err(unsupported(
+                symbol.span,
+                "Only scalar imports can cross the module boundary",
+            ));
+        }
+    }
+    let (lib, costs) = emit(&leaf, &BTreeMap::new())?;
+    let (app, _) = emit(&module, &costs)?;
+    Ok(format!("mod dependency {{\n{lib}}}\n{app}"))
+}
+
+fn parse_bounded(source: &str) -> Result<m1::Module<'_>, Vec<Diagnostic>> {
     if source.len() > 32768 {
         let start = aion_syntax::Position { line: 1, column: 1 };
         return Err(unsupported(
@@ -141,11 +170,28 @@ pub fn emit_resource_module(source: &str) -> Result<String, Vec<Diagnostic>> {
             "Resource module exceeds 64 functions",
         ));
     }
-    aion_syntax::check_module(&module)?;
+    Ok(module)
+}
+
+type Costs<'a> = BTreeMap<&'a str, usize>;
+fn emit<'a>(
+    module: &m1::Module<'a>,
+    external: &Costs<'_>,
+) -> Result<(String, Costs<'a>), Vec<Diagnostic>> {
     let mut out = String::from(
         "#[forbid(unsafe_code)]\n#[allow(unused_variables, unused_mut, unused_assignments, unused_parens, non_snake_case, dead_code)]\npub mod aion {\npub struct Resource<T>(pub T);\n",
     );
     let mut graph = BTreeMap::new();
+    let mut costs = Costs::new();
+    for (_, symbol) in &module.imports {
+        writeln!(
+            out,
+            "#[allow(unused_imports)] use super::dependency::aion::aion_{};",
+            symbol.text
+        )
+        .unwrap();
+        costs.insert(symbol.text, external[symbol.text]);
+    }
     for f in &module.functions {
         if !f.effects.is_empty() {
             return Err(unsupported(
@@ -158,8 +204,7 @@ pub fn emit_resource_module(source: &str) -> Result<String, Vec<Diagnostic>> {
         graph.insert(f.name.text, emitter.calls);
     }
     // Sum both arms conservatively, counting repeated call sites separately.
-    let mut costs = BTreeMap::new();
-    while costs.len() != graph.len() {
+    while costs.len() != graph.len() + module.imports.len() {
         let before = costs.len();
         for (&name, calls) in &graph {
             if costs.contains_key(name) {
@@ -191,5 +236,5 @@ pub fn emit_resource_module(source: &str) -> Result<String, Vec<Diagnostic>> {
         }
     }
     out.push_str("}\n");
-    Ok(out)
+    Ok((out, costs))
 }

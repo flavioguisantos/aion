@@ -21,6 +21,11 @@ try {
     $server = & $Python -c "import json,tomllib,sys; print(json.dumps(tomllib.load(open(sys.argv[1],'rb'))))" "$root/templates/server/aion.toml"
     if ($LASTEXITCODE) { throw "Server TOML parsing failed" }
     Assert-Contract project-manifest $server $true
+    $shop = & $Python -c "import json,tomllib,sys; print(json.dumps(tomllib.load(open(sys.argv[1],'rb'))))" "$root/examples/shared-cart/server/aion.toml"
+    if ($LASTEXITCODE) { throw "Cart TOML parsing failed" }
+    Assert-Contract project-manifest $shop $true
+    Assert-Contract project-manifest ($shop.Replace('pricing','other')) $false
+    Assert-Contract project-manifest ($shop.Replace('true','false')) $false
     Assert-Contract project-manifest ($server.Replace('127.0.0.1','0.0.0.0')) $false
     Assert-Contract project-manifest ($server.Replace('linux-x86_64','wasm32-wasip1')) $false
     $cart = "$root/tests/projects/cart"

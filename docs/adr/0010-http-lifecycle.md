@@ -4,6 +4,8 @@ Status — E09 experimental subset on Linux x86_64 GNU
 
 ## Contract
 
+This baseline covers the probe-only server. [ADR-0024](0024-cart-contract.md) extends it with a pricing dependency and request bodies on a separate POST route for cart-server.
+
 The [template](../../templates/server/src/main.aion) supplies a public, pure `health() -> bool` function. The [runtime](../../crates/aion-server/src/lib.rs) owns the HTTP/1 socket. It invokes the compiled AION handler for each health or readiness request. There are no AION network intrinsics yet.
 
 | Default GET path | Result |
@@ -24,6 +26,6 @@ The process checks its effective UID via /proc/self/status and refuses root. Aft
 
 ## Evidence and limits
 
-The [integration test](../../tests/server_http.py) creates two builds, exercises changed AION logic, checks reports and probes, tests an occupied port and verifies clean and timed shutdown. The isolated WSL command is `wsl.exe -d AION-Ubuntu-24.04 -u aionci --exec python3 tests/ci-wsl.py --m4`.
+The [integration test](../../tests/server_http.py) builds both templates, exercises changed AION logic, checks reports and probes, tests an occupied port and verifies clean and timed shutdown. The isolated WSL command is `wsl.exe -d AION-Ubuntu-24.04 -u aionci --exec python3 tests/ci-wsl.py --m4`.
 
 Only use reviewed code on a private host with trusted Cargo configuration and toolchain. This adapter does not provide TLS, authentication, general routing, a release profile, ARM64 support, containers or a sandbox. The host callback interface is experimental and has no stable foreign ABI.

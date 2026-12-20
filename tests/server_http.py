@@ -90,6 +90,7 @@ def exercise(binary, finish):
         for path in ["/healthz", "/readyz", "/startupz"]:
             request(address, path, 200)
         request(address, "/unknown", 404)
+        request(address, "/cart/quote", 404)
         request(address, "/healthz", 405, "POST")
         with socket.create_connection(address, timeout=3) as client:
             client.sendall(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\n")
@@ -112,10 +113,62 @@ def exercise(binary, finish):
                 check(json.loads(err)["event"] == "drain_timeout" and 0.45 <= elapsed < 3, (err, elapsed))
 
 
+def quote(address, body, status, expected, method="POST", media="application/json"):
+    conn = HTTPConnection(*address, timeout=3)
+    try:
+        conn.request(method, "/cart/quote", body, {"Content-Type": media},
+                     encode_chunked=isinstance(body, list))
+        response = conn.getresponse()
+        data = json.loads(response.read())
+        check(response.status == status and data == expected, (body, response.status, data))
+        check(response.getheader("Content-Type") == "application/json", response.getheaders())
+        if status == 405:
+            check(response.getheader("Allow") == "POST", response.getheaders())
+    finally:
+        conn.close()
+
+
+def exercise_cart(tmp):
+    project = Path(tmp) / "shop"
+    subprocess.run([Path("target/debug/aion").resolve(), "new", "shop", "--template", "cart-server"],
+                   cwd=tmp, check=True, timeout=10)
+    manifest = project / "aion.toml"
+    manifest.write_text(manifest.read_text().replace("127.0.0.1:8080", "127.0.0.1:0"))
+    binary = build(project)
+    example = Path("examples/shared-cart")
+
+    def pricing(root):
+        packages = json.loads((root / "aion.lock").read_text())["packages"]
+        return next(pkg for pkg in packages if pkg["name"] == "pricing")
+
+    check(pricing(project) == pricing(example), "Shared pricing lock mismatch")
+    vectors = json.loads((example / "server/vectors.json").read_text())
+    check(vectors["version"] == 1 and vectors["cases"], vectors)
+    with running(binary) as (proc, address):
+        for case in vectors["cases"]:
+            quote(address, json.dumps(case["request"], ensure_ascii=False).encode(),
+                  case["status"], case["response"])
+        quote(address, b"", 405, {"error": "method_not_allowed"}, method="GET")
+        quote(address, b"{}", 415, {"error": "expected_json"}, media="text/plain")
+        for body in [b"x"*16385, [b"x"*16384, b"x"]]:
+            quote(address, body, 413, {"error": "body_too_large"})
+        request(address, "/readyz", 200)
+        proc.send_signal(signal.SIGTERM)
+        event(proc, "draining")
+    source = project / "src/main.aion"
+    source.write_text(source.read_text().replace("return 125;", "return 150;"))
+    with running(build(project)) as (proc, address):
+        quote(address, b'{"items":[{"product_id":1,"quantity":3}]}', 200, {"total_cents":450})
+        proc.send_signal(signal.SIGTERM)
+        event(proc, "draining")
+    print("Shared pricing, HTTP cart vectors and server price change passed", flush=True)
+
+
 def main():
     if os.geteuid() == 0:
         raise SystemExit("Run on an isolated non-root host")
     with tempfile.TemporaryDirectory() as tmp:
+        exercise_cart(tmp)
         project = Path(tmp) / "hello-api"
         subprocess.run([Path("target/debug/aion").resolve(), "new", project.name, "--template", "server"],
                        cwd=tmp, check=True, timeout=10)

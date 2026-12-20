@@ -17,6 +17,7 @@ const TARGET: &str = "linux-x86_64";
 const MANIFEST: &str = "aion.toml";
 
 pub(super) struct Config {
+    pub(super) cart: bool,
     port: u16,
     paths: [String; 3],
     grace: u64,
@@ -61,6 +62,11 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
     if product.get("targets") != Some(&json!([TARGET])) {
         return Err(bad());
     }
+    let cart = match product.remove("cart") {
+        None => false,
+        Some(Value::Bool(true)) => true,
+        _ => return Err(bad()),
+    };
     let mut path = |key: &str| -> Result<String> {
         let value = product.remove(key).ok_or_else(bad)?;
         let s = value.as_str().ok_or_else(bad)?;
@@ -96,6 +102,7 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
         return Err(bad());
     }
     Ok(Config {
+        cart,
         port,
         paths,
         grace,
@@ -104,7 +111,12 @@ pub(super) fn extract(doc: &mut Value) -> Result<Config> {
 }
 
 impl Config {
-    pub(super) fn emit(&self, module: &Module<'_>, source: &str) -> Result<String> {
+    pub(super) fn emit(
+        &self,
+        module: &Module<'_>,
+        source: &str,
+        pricing: Option<&super::Package>,
+    ) -> Result<String> {
         if !module.functions.iter().any(|f| {
             f.public && f.name.text == "health" && f.params.is_empty() && f.result == Type::Bool
         }) {
@@ -114,18 +126,50 @@ impl Config {
                 "Expected pub fn health() -> bool",
             ));
         }
-        let code =
-            aion_ir::emit_resource_module(source).map_err(|ds| errors("src/main.aion", ds))?;
+        let (code, callback) = if self.cart {
+            let required = || {
+                invalid(
+                    "src/main.aion",
+                    "E-SERVER-003",
+                    "Cart needs core pricing::total and public quote(i32,i32,i32) -> i32",
+                )
+            };
+            let leaf = pricing
+                .filter(|p| p.profile == super::Profile::Core && p.deps.is_empty())
+                .ok_or_else(required)?;
+            if !module
+                .imports
+                .iter()
+                .any(|(p, f)| p.text == "pricing" && f.text == "total")
+                || !module.functions.iter().any(|f| {
+                    f.public
+                        && f.name.text == "quote"
+                        && f.params.len() == 3
+                        && f.params.iter().all(|(_, ty)| *ty == Type::I32)
+                        && f.result == Type::I32
+                })
+            {
+                return Err(required());
+            }
+            (
+                aion_ir::emit_with_scalar_library(source, &leaf.source),
+                "Some(aion::aion_quote::<()>)",
+            )
+        } else {
+            (aion_ir::emit_resource_module(source), "None")
+        };
+        let code = code.map_err(|ds| errors("src/main.aion", ds))?;
         let Self {
             port,
             paths,
             grace,
             limit,
+            ..
         } = self;
         Ok(format!(
             r#"{code}
 fn main() {{
-    let config=aion_server::Config{{port:{port},paths:{paths:?},grace_ms:{grace},max_connections:{limit}}};
+    let config=aion_server::Config{{port:{port},paths:{paths:?},grace_ms:{grace},max_connections:{limit},quote:{callback}}};
     if let Err(error)=aion_server::run(config,aion::aion_health::<()>) {{
         eprintln!("{{{{\"event\":\"server_error\",\"kind\":\"{{:?}}\"}}}}",error.kind());
         std::process::exit(1);

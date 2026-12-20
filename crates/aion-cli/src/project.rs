@@ -116,10 +116,18 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
         },
     };
     let server = if doc["project"]["kind"] == "server" {
-        if dependency.is_some() || !deps.is_empty() || profile != Profile::Std {
+        if dependency.is_some() || profile != Profile::Std {
             return Err(bad());
         }
-        Some(server::extract(&mut doc)?)
+        let config = server::extract(&mut doc)?;
+        if config.cart {
+            if deps.len() != 1 || !deps.contains_key("pricing") {
+                return Err(bad());
+            }
+        } else if !deps.is_empty() {
+            return Err(bad());
+        }
+        Some(config)
     } else {
         None
     };
@@ -272,7 +280,13 @@ fn resolve(root: &Path, target: Option<&str>) -> Result<Resolution> {
     let server_source = packages[&name]
         .server
         .as_ref()
-        .map(|config| config.emit(&modules[name.as_str()], &packages[&name].source))
+        .map(|config| {
+            config.emit(
+                &modules[name.as_str()],
+                &packages[&name].source,
+                packages.get("pricing"),
+            )
+        })
         .transpose()?;
     let records: Vec<_> = packages.values().map(|p| &p.record).collect();
     let mut lock = json!({"lock_version":1,"root":name,"packages":records});

@@ -69,6 +69,8 @@ A suíte mínima testa compilação limpa, execução de referência, erro por r
 
 ## 17.5 Aplicação de referência multiplataforma
 
+E10 implementa a [cotação HTTP local](../../docs/adr/0024-cart-contract.md) com [vetores versionados](../../examples/shared-cart/server/vectors.json). Preço enviado pelo cliente resulta em HTTP 400 e total divergente em 409. O catálogo de exemplo é estático e não há persistência.
+
 Construir `examples/shared-cart/` progressivamente. Um módulo AION puro calcula o total de um pedido em centavos, aplica limites e rejeita entradas inválidas. Transportes e interfaces vivem fora do módulo. Usar inteiros de largura definida e aritmética verificada.
 
 | Etapa | Demonstração | Evidência |

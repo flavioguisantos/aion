@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli|server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server|cart-server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -186,9 +186,9 @@ fn valid_name(name: &str) -> bool {
         && !matches!(name, "module" | "fn" | "pub" | "let" | "return" | "i32")
 }
 
-fn create(name: &str, server: bool) -> Report {
+fn create(name: &str, template: &str) -> Report {
     let module = name.replace('-', "_");
-    if !valid_name(name) {
+    if !valid_name(name) || (template == "cart-server" && name == "pricing") {
         return Report::fail(
             2,
             "E-NAME-001",
@@ -218,7 +218,25 @@ fn create(name: &str, server: bool) -> Report {
     }
     let write = || -> std::io::Result<()> {
         fs::create_dir(dir.join("src"))?;
-        let (manifest, entry) = if server {
+        let (manifest, entry) = if template == "cart-server" {
+            fs::create_dir_all(dir.join("packages/pricing/src"))?;
+            for (path, data) in [
+                (
+                    "packages/pricing/aion.toml",
+                    include_str!("../../../examples/shared-cart/packages/pricing/aion.toml"),
+                ),
+                (
+                    "packages/pricing/src/lib.aion",
+                    include_str!("../../../examples/shared-cart/packages/pricing/src/lib.aion"),
+                ),
+            ] {
+                File::create_new(dir.join(path))?.write_all(data.as_bytes())?;
+            }
+            (
+                include_str!("../../../examples/shared-cart/server/aion.toml"),
+                include_str!("../../../examples/shared-cart/server/src/main.aion"),
+            )
+        } else if template == "server" {
             (
                 include_str!("../../../templates/server/aion.toml"),
                 include_str!("../../../templates/server/src/main.aion"),
@@ -263,8 +281,13 @@ fn main() -> ExitCode {
             println!("{HELP}");
             return ExitCode::SUCCESS;
         }
-        ["new", name] | ["new", name, "--template", "cli"] => create(name, false),
-        ["new", name, "--template", "server"] => create(name, true),
+        ["new", name] => create(name, "cli"),
+        [
+            "new",
+            name,
+            "--template",
+            template @ ("cli" | "server" | "cart-server"),
+        ] => create(name, template),
         [cmd @ ("test" | "build"), rest @ ..] if rest.iter().any(|s| *s != "--json") => {
             let (dir, opts) = match rest {
                 [path, opts @ ..] if !path.starts_with('-') => (*path, opts),
