@@ -178,7 +178,7 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
 }
 
 struct Resolution {
-    server_source: Option<String>,
+    server: Option<server::Checked>,
     tests: Option<String>,
     lock: String,
     required: bool,
@@ -277,7 +277,7 @@ fn resolve(root: &Path, target: Option<&str>) -> Result<Resolution> {
             return Err(invalid("aion.toml", "E-PACKAGE-003", "Dependency cycle"));
         }
     }
-    let server_source = packages[&name]
+    let server = packages[&name]
         .server
         .as_ref()
         .map(|config| {
@@ -307,7 +307,7 @@ fn resolve(root: &Path, target: Option<&str>) -> Result<Resolution> {
         None
     };
     Ok(Resolution {
-        server_source,
+        server,
         tests,
         lock: format!("{lock:#}\n"),
         required: packages.len() > 1,

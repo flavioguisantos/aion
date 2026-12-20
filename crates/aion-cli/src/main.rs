@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli|server|cart-server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server|cart-server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion audit [directory] [--dependencies] [--capabilities] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -282,6 +282,32 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         ["new", name] => create(name, "cli"),
+        ["audit", rest @ ..] => {
+            let (dir, flags) = match rest {
+                [dir, flags @ ..] if !dir.starts_with('-') => (*dir, flags),
+                _ => (".", rest),
+            };
+            for (index, flag) in flags.iter().enumerate() {
+                if !matches!(*flag, "--dependencies" | "--capabilities" | "--json")
+                    || flags[..index].contains(flag)
+                {
+                    return usage().emit(machine, true);
+                }
+            }
+            return match project::server::audit(Path::new(dir)) {
+                Ok(report) => {
+                    if machine {
+                        println!("{report}");
+                    } else {
+                        eprintln!(
+                            "Offline server checks passed. Vulnerability scan pending. Unverified."
+                        );
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(report) => report.emit(machine, true),
+            };
+        }
         [
             "new",
             name,
@@ -388,9 +414,9 @@ fn main() -> ExitCode {
         }
         ["new", _, "--template", _]
         | [
-            "build" | "run" | "dev" | "test" | "audit" | "fmt" | "lint" | "package" | "mcp"
-            | "doctor" | "targets" | "add" | "publish" | "explain" | "fuzz" | "remove" | "update"
-            | "tree" | "vendor",
+            "build" | "run" | "dev" | "test" | "fmt" | "lint" | "package" | "mcp" | "doctor"
+            | "targets" | "add" | "publish" | "explain" | "fuzz" | "remove" | "update" | "tree"
+            | "vendor",
             ..,
         ] => Report::fail(
             3,

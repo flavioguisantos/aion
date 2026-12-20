@@ -15,6 +15,15 @@ use std::{
 
 const TARGET: &str = "linux-x86_64";
 const MANIFEST: &str = "aion.toml";
+const RUNTIME_MANIFEST: &str = include_str!("../../../aion-server/Cargo.toml");
+const RUNTIME_LOCK: &str = include_str!("../../../aion-server/Cargo.lock");
+mod audit;
+pub(crate) use audit::audit;
+
+pub(super) struct Checked {
+    source: String,
+    capabilities: Value,
+}
 
 pub(super) struct Config {
     pub(super) cart: bool,
@@ -133,7 +142,7 @@ impl Config {
         module: &Module<'_>,
         source: &str,
         pricing: Option<&super::Package>,
-    ) -> Result<String> {
+    ) -> Result<Checked> {
         if !module.functions.iter().any(|f| {
             f.public && f.name.text == "health" && f.params.is_empty() && f.result == Type::Bool
         }) {
@@ -184,7 +193,7 @@ impl Config {
             limit,
             ..
         } = self;
-        Ok(format!(
+        let source = format!(
             r#"{code}
 fn main() {{
     let config=aion_server::Config{{port:{port},paths:{paths:?},grace_ms:{grace},max_connections:{limit},quote:{callback},worker:{worker}}};
@@ -194,15 +203,25 @@ fn main() {{
     }}
 }}
 "#
-        ))
+        );
+        let capabilities = json!({
+            "network_listen":format!("127.0.0.1:{port}"),
+            "worker_store":worker.then_some("receipts"),
+            "cart":self.cart, "max_connections":limit,"grace_ms":grace,
+            "probe_paths":paths
+        });
+        Ok(Checked {
+            source,
+            capabilities,
+        })
     }
 }
 
 pub(crate) fn build(dir: &Path, target: &str) -> Result<Value> {
     let root = dir.canonicalize().map_err(|_| io(MANIFEST))?;
     let graph = resolve(&root, None)?;
-    let code = graph
-        .server_source
+    let server = graph
+        .server
         .as_ref()
         .ok_or_else(|| invalid(MANIFEST, "E-SERVER-001", "Expected a server project"))?;
     if target != TARGET {
@@ -213,6 +232,7 @@ pub(crate) fn build(dir: &Path, target: &str) -> Result<Value> {
         ));
     }
     verify_lock(&root, &graph, false, true)?;
+    audit::runtime()?;
     if !cfg!(all(
         target_os = "linux",
         target_arch = "x86_64",
@@ -242,14 +262,8 @@ pub(crate) fn build(dir: &Path, target: &str) -> Result<Value> {
     let work = Stage(scratch);
     fs::create_dir(work.0.join("src")).map_err(|_| io("build"))?;
     for (path, data) in [
-        (
-            "Cargo.toml",
-            include_str!("../../../aion-server/Cargo.toml"),
-        ),
-        (
-            "Cargo.lock",
-            include_str!("../../../aion-server/Cargo.lock"),
-        ),
+        ("Cargo.toml", RUNTIME_MANIFEST),
+        ("Cargo.lock", RUNTIME_LOCK),
         (
             "src/lib.rs",
             include_str!("../../../aion-server/src/lib.rs"),
@@ -258,7 +272,7 @@ pub(crate) fn build(dir: &Path, target: &str) -> Result<Value> {
             "src/worker.rs",
             include_str!("../../../aion-server/src/worker.rs"),
         ),
-        ("src/main.rs", code.as_str()),
+        ("src/main.rs", server.source.as_str()),
     ] {
         fs::write(work.0.join(path), data).map_err(|_| io(path))?;
     }

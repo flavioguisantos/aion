@@ -64,6 +64,47 @@ fn create_check_and_preserve_user_work() {
 }
 
 #[test]
+fn audit_is_locked_read_only_and_rejects_unsupported_inputs() {
+    let p = Project::new();
+    p.run(&["new", "api", "--template", "server"], 0);
+    let args = ["audit", "api", "--json"];
+    let error = |status| {
+        serde_json::from_slice::<Value>(&p.run(&args,status).stdout).unwrap()["diagnostics"][0]["code"].clone()
+    };
+    assert_eq!(error(1), "E-LOCK-001");
+    let lock = p.0.join("api/aion.lock");
+    assert!(!lock.exists());
+    p.run(&["lock", "api"], 0);
+    let saved = fs::read(&lock).unwrap();
+    let result = p.run(&args, 0);
+    assert!(result.stderr.is_empty());
+    assert_eq!(
+        result.stdout,
+        p.run(
+            &["audit", "api", "--capabilities", "--dependencies", "--json"],
+            0
+        )
+        .stdout
+    );
+    let data: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(data["capabilities"]["network_listen"], "127.0.0.1:8080");
+    assert!(data["capabilities"]["worker_store"].is_null());
+    assert_eq!(data["packages"].as_array().unwrap().len(), 1);
+    assert!(!p.0.join("api/out").exists());
+    p.run(&["audit", "api", "--json", "--json"], 2);
+    p.run(&["audit", "api", "--fix"], 2);
+    p.run(&["new", "app"], 0);
+    p.run(&["audit", "app"], 1);
+    let manifest = p.0.join("api/aion.toml");
+    let original = fs::read_to_string(&manifest).unwrap();
+    fs::write(&manifest, original.replace("8080", "9000")).unwrap();
+    assert_eq!(error(1), "E-LOCK-001");
+    fs::write(&manifest, original.replace("127.0.0.1", "0.0.0.0")).unwrap();
+    assert_eq!(error(1), "E-CAPABILITY-001");
+    assert_eq!(saved, fs::read(lock).unwrap());
+}
+
+#[test]
 fn cart_requires_locked_pricing_and_public_handlers() {
     let p = Project::new();
     p.run(&["new", "shop", "--template", "cart-server"], 0);
@@ -92,6 +133,7 @@ fn cart_requires_locked_pricing_and_public_handlers() {
     )
     .unwrap();
     assert_eq!(p.check("shop", 1)["diagnostics"][0]["code"], "E-LOCK-001");
+    p.run(&["audit", "shop", "--dependencies", "--json"], 1);
     p.run(&["check", "shop", "--locked"], 1);
 }
 

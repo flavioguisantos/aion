@@ -76,8 +76,13 @@ def request(address, path, expected, method="GET"):
 def build(project):
     cli("lock", project)
     cli("check", project, "--locked")
+    audit = json.loads(cli("audit", project, "--json"))
+    check(audit["packages"] == json.loads((project / "aion.lock").read_text())["packages"], audit)
+    check(audit["capabilities"]["worker_store"] == ("receipts" if project.name == "shop" else None), audit)
+    check(audit["verified"] is False and audit["vulnerability_scan"] == "not_run", audit)
     report = json.loads(cli("build", project, "--profile", "dev", "--target", "linux-x86_64", "--json"))
     binary = project / report["artifact"]
+    check(audit["lock_sha256"] == report["lock_sha256"], report)
     subprocess.run(["pwsh", "-NoProfile", "-File", "tests/conformance/release.ps1",
                     binary.with_name("report.json"), "server-build"], check=True, timeout=30)
     check(json.loads(binary.with_name("report.json").read_text()) == report, report)
@@ -246,6 +251,13 @@ def exercise_cart(tmp):
 def main():
     if os.geteuid() == 0:
         raise SystemExit("Run on an isolated non-root host")
+    runtime = Path("crates/aion-server")
+    metadata = subprocess.run(["cargo", "metadata", "--manifest-path", runtime / "Cargo.toml",
+                               "--locked", "--format-version", "1"],
+                              capture_output=True, check=True, timeout=30)
+    licenses = {pkg["name"]: pkg["license"] for pkg in json.loads(metadata.stdout)["packages"]
+                if pkg["source"] is not None}
+    check(licenses == json.loads((runtime / "review.json").read_text())["licenses"], licenses)
     with tempfile.TemporaryDirectory() as tmp:
         exercise_cart(tmp)
         project = Path(tmp) / "hello-api"

@@ -28,8 +28,11 @@ On an isolated Linux x86_64 GNU host, use an unprivileged account with Rust 1.90
 aion new hello-api --template server
 aion check hello-api
 aion lock hello-api
+aion audit hello-api --dependencies --capabilities --json
 aion build hello-api --profile dev --target linux-x86_64 --json
 ```
+
+The [offline audit](docs/adr/0031-server-audit.md) checks the project lock, permissions and runtime dependency inventory. It reports declared licenses. Vulnerability scanning and release certification remain pending.
 
 Run the reported artifact relative to the project directory. The default [manifest](templates/server/aion.toml) permits only 127.0.0.1 on port 8080. Use `curl http://127.0.0.1:8080/healthz` in a second terminal. Ctrl+C or SIGTERM starts shutdown. See [the HTTP contract](docs/adr/0010-http-lifecycle.md) for limits. This development build is local and unsigned.
 

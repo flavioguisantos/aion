@@ -19,6 +19,8 @@ E09 cobre os itens 1 e 2 em Linux x86_64 com o [adaptador HTTP](../../docs/adr/0
 
 E11 cobre a entrega repetida do M4 pelo [worker de cotação](../../docs/adr/0030-local-worker.md) em Linux GNU x86_64. Um processo por entrega, recibos privados locais, sem fila distribuída. O SIGTERM interrompe o worker e permite reenvio pelo chamador. A drenagem HTTP permanece independente.
 
+E12 cobre parte do item 3 com [auditoria local](../../docs/adr/0031-server-audit.md) de dependências e permissões. O [relatório JSON](../../schemas/server-audit.schema.json) inclui hashes e licenças declaradas. Consulta de vulnerabilidades, testes do servidor pela própria CLI e SBOM permanecem pendentes.
+
 1. Codex cria projeto `hello-api` com `--template server`.
 2. Linguagem compila serviço mínimo que escuta HTTP (quando biblioteca de rede estiver disponível).
 3. CLI executa checks, testes e auditoria.

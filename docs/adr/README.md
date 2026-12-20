@@ -16,3 +16,4 @@
 - [0028 Single-module static analysis](0028-static-check.md) — Implemented in 0.2
 - [0029 Portability probe](0029-portability-probe.md) — Experimental M2 subset
 - [0030 Local cart worker](0030-local-worker.md) — Experimental M4 subset
+- [0031 Offline server audit](0031-server-audit.md) — Experimental M4 subset

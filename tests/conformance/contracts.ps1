@@ -24,6 +24,17 @@ try {
     $shop = & $Python -c "import json,tomllib,sys; print(json.dumps(tomllib.load(open(sys.argv[1],'rb'))))" "$root/examples/shared-cart/server/aion.toml"
     if ($LASTEXITCODE) { throw "Cart TOML parsing failed" }
     Assert-Contract project-manifest $shop $true
+    & $bin new shop --template cart-server
+    if ($LASTEXITCODE) { throw "Cart creation failed" }
+    & $bin lock shop
+    if ($LASTEXITCODE) { throw "Lock failed" }
+    $audit = & $bin audit shop --dependencies --capabilities --json
+    if ($LASTEXITCODE) { throw "Audit failed" }
+    Assert-Contract server-audit $audit $true
+    Assert-Contract server-audit ($audit.Replace('"verified":false','"verified":true')) $false
+    Assert-Contract server-audit ($audit.Replace('not_run','passed')) $false
+    Assert-Contract server-audit ($audit.Replace('127.0.0.1','0.0.0.0')) $false
+    Assert-Contract server-audit ($audit.Replace('"license"', '"unknown"')) $false
     Assert-Contract project-manifest ($shop.Replace('receipts','../receipts')) $false
     Assert-Contract project-manifest ($shop.Replace('pricing','other')) $false
     Assert-Contract project-manifest ($shop.Replace('true','false')) $false
@@ -74,7 +85,9 @@ try {
     Write-Output 'Manifest, target and diagnostic contracts passed'
 } finally {
     Pop-Location
-    foreach ($path in 'hello/src/main.aion','hello/aion.toml','hello/src','hello') {
+    foreach ($path in 'shop/packages/pricing/src/lib.aion','shop/packages/pricing/src','shop/packages/pricing/aion.toml',
+        'shop/packages/pricing','shop/packages','shop/src/main.aion','shop/src','shop/aion.toml','shop/aion.lock','shop',
+        'hello/src/main.aion','hello/aion.toml','hello/src','hello') {
         $item = Join-Path $work $path
         if (Test-Path -LiteralPath $item) { Remove-Item -LiteralPath $item }
     }
