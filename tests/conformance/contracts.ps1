@@ -21,13 +21,22 @@ try {
     $target = Get-Content -Raw "$PSScriptRoot/target.json"
     Assert-Contract target $target $true
     Assert-Contract target ($target.Replace('planned','certified')) $false
+    $legacy = & $bin check --syntax-only hello/src/main.aion --json
+    if ($LASTEXITCODE) { throw "Legacy syntax failed" }
+    Assert-Contract diagnostic $legacy $true
+    Assert-Contract diagnostic ($legacy.Replace('"syntax"','"semantic"')) $false
+    $duplicate = & $bin check "$root/tests/compile-fail/duplicate.aion" --json
+    if ($LASTEXITCODE -ne 1) { throw "Duplicate binding accepted" }
+    Assert-Contract diagnostic $duplicate $true
+    Assert-Contract diagnostic ($duplicate.Replace('"semantic"','"syntax"')) $false
+    Assert-Contract diagnostic ($duplicate.Replace('"related"','"unknown"')) $false
     # Finish with the successful invocation so the calling shell also sees exit 0.
     foreach ($case in @('missing', "$root/tests/compile-fail/semicolon.aion", "$root/tests/compile-fail/character.aion", 'hello/src/main.aion')) {
         $result = & $bin check $case --json
         $expected = if ($case -eq 'missing') { 3 } elseif ($case -like 'hello/*') { 0 } else { 1 }
         if ($LASTEXITCODE -ne $expected) { throw "Unexpected exit for $case" }
         Assert-Contract diagnostic $result $true
-        Assert-Contract diagnostic ($result.Replace('"syntax"','"invalid"')) $false
+        Assert-Contract diagnostic ($result.Replace('"semantic"','"invalid"')) $false
     }
     Write-Output 'Manifest, target and diagnostic contracts passed'
 } finally {

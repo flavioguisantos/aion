@@ -17,12 +17,14 @@ pub(super) struct Token<'a> {
 pub(super) struct Lexer<'a> {
     rest: &'a str,
     pos: Position,
+    extended: bool,
 }
 
 impl<'a> Lexer<'a> {
-    pub fn new(rest: &'a str) -> Self {
+    pub fn new(rest: &'a str, extended: bool) -> Self {
         Self {
             rest,
+            extended,
             pos: Position { line: 1, column: 1 },
         }
     }
@@ -76,6 +78,7 @@ impl<'a> Lexer<'a> {
                 {
                     return Err(Diagnostic {
                         code: "E-LEX-002",
+                        related: None,
                         span: Span {
                             start,
                             end: self.pos,
@@ -90,10 +93,16 @@ impl<'a> Lexer<'a> {
                 self.bump();
                 Kind::Symbol
             }
+            Some('=') if self.extended && self.rest.starts_with('=') => {
+                self.bump();
+                Kind::Symbol
+            }
+            Some(':' | ',' | '+' | '-' | '*' | '<') if self.extended => Kind::Symbol,
             Some('(' | ')' | '{' | '}' | '=' | ';') => Kind::Symbol,
             _ => {
                 return Err(Diagnostic {
                     code: "E-LEX-001",
+                    related: None,
                     span: Span {
                         start,
                         end: self.pos,

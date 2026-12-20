@@ -1,0 +1,4 @@
+// E-RESOLVE-001
+module sample;
+pub fn main() -> i32 { return x; }
+fn other() -> i32 { let x = 1; return x; }

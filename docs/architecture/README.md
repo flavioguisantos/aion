@@ -4,4 +4,4 @@
 
 The first increment consolidates lexer, parser, AST and diagnostics into modules of two crates. The CLI embeds the template at build time. The checker accepts one file independently of the generated manifest. The manifest and target schemas cover only initial examples.
 
-Future phases introduce name resolution, type and effect analysis, validated IR and per-target backends. See [decisions](../adr/README.md), [milestones](../../AION/plano/29_ROADMAP.md) and [threat model](../security/threat-model.md).
+Grammar 0.2 shares the token reader with the baseline, with additional operators enabled. A bounded precedence parser builds expression trees. The checker collects signatures before checking function bodies and uses separate maps for functions and locals.

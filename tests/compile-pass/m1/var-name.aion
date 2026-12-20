@@ -1,0 +1,2 @@
+module sample;
+pub fn main() -> i32 { let var = 9; return var; }

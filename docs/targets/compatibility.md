@@ -4,8 +4,6 @@
 |---|---|
 | Windows x86_64 CLI host | Rust 1.90.0, MSVC, local build, lint, syntax and contract tests |
 | Linux x86_64 CLI host | Ubuntu 24.04.5 LTS on WSL 2, Rust 1.90.0, GCC, clean local build, lint, syntax and contract tests |
-| All AION execution targets | Planned. No executable backend exists |
+| Other AION execution targets | Planned |
 
-On 2026-12-19 both local hosts passed the same 11 Rust tests and all three schema suites. The hosted GitHub Actions matrix has not run. See [local checks](../../CONTRIBUTING.md) and [record 7](../../AION/HISTORICO.md).
-
-The generated manifest identifies a future Linux target. Checking its source on Windows requires no Linux SDK. See the [target plan](../../AION/plano/17_TARGETS.md).
+The [M0 hosted run](https://github.com/flavioguisantos/aion/actions/runs/50568646586) passed on Windows and Ubuntu at 935017d. M1 passed 18 tests including the 44-program conformance corpus and the schema suites on both local hosts. M1 has not been pushed. See [local checks](../../CONTRIBUTING.md) and [record 8](../../AION/HISTORICO.md).

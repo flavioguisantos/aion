@@ -1,0 +1,2 @@
+module sample;
+pub fn main() -> i32 { if 3 < 125 { return 1; } else { return 0; } }

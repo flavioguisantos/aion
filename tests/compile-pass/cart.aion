@@ -1,0 +1,9 @@
+module cart;
+
+pub fn main() -> i32 {
+    return total(3, 125);
+}
+
+fn total(quantity: i32, cents: i32) -> i32 {
+    return quantity * cents;
+}

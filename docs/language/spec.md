@@ -1,8 +1,49 @@
-# AION v0 · Syntax baseline 0.1
+# AION v0 · Static checker 0.2
 
-This grammar defines the compatibility baseline for the first prototype after [M0.1](../../AION/design/V0_DECISIONS.md). The checker recognizes syntax only. A syntactically valid program may refer to missing or duplicate names. No program is executed.
+The default checker validates a single module. It never executes a program. The [0.1 baseline](../../AION/design/V0_DECISIONS.md) remains available with `--syntax-only`. See [ADR-0028](../adr/0028-static-check.md).
 
 ## Grammar
+
+```ebnf
+program   = "module", id, ";", function, { function }, EOF ;
+function  = [ "pub" ], "fn", name, "(", [ param, { ",", param } ], ")",
+            "->", type, "{", { statement }, exit, "}" ;
+param     = name, ":", type ;
+type      = "i32" | "bool" ;
+statement = ("let" | "var"), name, [ ":", type ], "=", expr, ";"
+          | name, "=", expr, ";" ;
+exit      = "return", expr, ";" | "if", expr, branch, "else", branch ;
+branch    = "{", "return", expr, ";", "}" ;
+expr      = ordering, { "==", ordering } ;
+ordering  = sum, { "<", sum } ;
+sum       = product, { ("+" | "-"), product } ;
+product   = primary, { "*", primary } ;
+primary   = integer | "true" | "false" | "(", expr, ")"
+          | name, [ "(", [ expr, { ",", expr } ], ")" ] ;
+name      = id - ("true" | "false") ;
+```
+
+The common lexical rules for id and integer appear below. Operators at the same precedence associate left. Expression parsing and tree height are bounded at 32 levels (`E-PARSE-002`). Grammar 0.2 reports the first syntax failure. In statement position, an identifier followed by assignment is an assignment, even for `var` or `if`. Use a different local or function name if migrating a baseline declaration named `true` or `false`.
+
+## Semantics
+
+- Collect signatures before bodies. Forward calls and recursion are allowed. Each function has its own parameter and local namespace, separate from function names. No entry point is required for checking.
+- Check initializers before introducing bindings. A duplicate keeps the first declaration. Parameters and `let` are immutable. Only `var` may be reassigned. Infer local types from initializers when annotations are omitted.
+- Require exact argument counts and types. Arithmetic and less-than take i32 operands. Arithmetic returns i32. Comparisons return bool. Equality requires two operands of the same type. Both branches must return the declared type and the condition must be bool.
+- Unknown values suppress dependent type mismatches. Collect up to 32 semantic diagnostics in pass order and sort by start, end and code. Related positions point to the original declaration in the same file.
+
+| Code | Meaning |
+|---|---|
+| E-RESOLVE-001 | Unknown local or use before declaration |
+| E-RESOLVE-002 | Duplicate declaration |
+| E-RESOLVE-003 | Unknown function |
+| E-MUT-001 | Assignment to an immutable binding |
+| E-CALL-001 | Incorrect argument count |
+| E-TYPE-001 | Incompatible types |
+
+The checker verifies literal range but does not evaluate arithmetic, prove termination, check dynamic overflow or enforce ownership and effects. [Cart example](../../tests/compile-pass/cart.aion) · [Duplicate declaration](../../tests/compile-fail/duplicate.aion)
+
+## Syntax 0.1 and shared lexical rules
 
 ```ebnf
 program = "module", id, ";", "pub", "fn", id, "(", ")", "->", "i32",
@@ -24,10 +65,10 @@ Use UTF-8 without BOM. Tokens use maximal matches. The words `module`, `pub`, `f
 ## CLI
 
 - `aion new NAME [--template cli]` creates `NAME/aion.toml` and `NAME/src/main.aion`. Use 1–64 ASCII letters, digits, underscores or hyphens, starting with a letter. Avoid reserved words. Hyphens become underscores in the module name.
-- `aion check FILE [--json]` accepts a regular file up to 1 MiB. JSON mode writes a single [report](../../schemas/diagnostic.schema.json) to stdout. Human diagnostics use stderr.
+- `aion check FILE [--json] [--syntax-only]` accepts a regular file up to 1 MiB. JSON mode writes a single [report](../../schemas/diagnostic.schema.json) to stdout. Human diagnostics use stderr. Scope identifies the requested analysis even when reading or parsing fails. Default is `semantic` with version 1.1. Legacy is `syntax` with version 1.0.
 - Exit 0 means accepted, 1 source error, 2 invalid usage or occupied name, 3 I/O or unavailable command, 4 resource limit. Errors without a source location have null range.
 
-## Compatibility
+## Compatibility with 0.1 only
 
 Only the six listed words are reserved. A module contains exactly one public function. Its name need not be `main`. Bindings are initialized with atoms and the final return is mandatory. The grammar includes no assignment, unary minus, calls, nullable suffixes or error propagation operators. The following is valid syntax, including the identifier `var`.
 
@@ -39,8 +80,4 @@ pub fn amount() -> i32 {
 }
 ```
 
-Changing the binding to `var amount = 375;` produces `E-PARSE-001`. A future mutable declaration must preserve existing identifiers or explicitly version the change. See [compatibility tests](../../crates/aion-syntax/tests/v0.rs).
-
-## Future semantics
-
-M1 should resolve each initializer before introducing the binding, reject duplicate names within the same scope and report the original declaration. Check i32 return compatibility separately. Ownership, effects, function calls, expressions, imports, runtime errors and platform capabilities require separate specifications and tests before use.
+Changing the binding to `var amount = 375;` produces `E-PARSE-001` in syntax-only mode. See [compatibility tests](../../crates/aion-syntax/tests/v0.rs).

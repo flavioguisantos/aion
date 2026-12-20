@@ -8,7 +8,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json]\nExperimental syntax only. No type checking or code execution.";
+const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json] [--syntax-only]\nChecks syntax, names and types in one module. No execution.\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -32,11 +32,16 @@ impl Report {
             })],
         }
     }
-    fn emit(self, machine: bool) -> ExitCode {
+    fn emit(self, machine: bool, semantic: bool) -> ExitCode {
         if machine {
+            let (version, scope) = if semantic {
+                ("1.1", "semantic")
+            } else {
+                ("1.0", "syntax")
+            };
             println!(
                 "{}",
-                json!({"schema_version":"1.0","scope":"syntax","diagnostics":self.diagnostics})
+                json!({"schema_version":version,"scope":scope,"diagnostics":self.diagnostics})
             );
         } else if self.status == 0 {
             eprintln!("OK");
@@ -55,6 +60,9 @@ impl Report {
                     d["message"].as_str().unwrap(),
                     d["suggestions"][0]["description"].as_str().unwrap()
                 );
+                if let Some(start) = d.pointer("/related/0/start") {
+                    eprintln!("  declaration at {}:{}", start["line"], start["column"]);
+                }
             }
         }
         ExitCode::from(self.status)
@@ -66,15 +74,31 @@ fn diagnostic(file: &str, d: Diagnostic) -> Value {
     let cause = match d.code {
         "E-LEX-001" => "Character outside the experimental token set",
         "E-LEX-002" => "Decimal literal outside the supported range",
+        "E-PARSE-002" => "Expression nesting or tree height exceeds the limit",
+        "E-RESOLVE-001" => "Value is not in the current lexical scope",
+        "E-RESOLVE-002" => "This name was already declared in the same scope",
+        "E-RESOLVE-003" => "No function signature matches this name",
+        "E-MUT-001" => "Parameters and let bindings are immutable",
+        "E-CALL-001" => "Argument count differs from the signature",
+        "E-TYPE-001" => "Implicit conversions are not allowed",
         _ => "Input does not match the experimental grammar",
     };
-    json!({"code":d.code,"severity":"error","file":file,
+    let spec = if d.code.starts_with("E-LEX") || d.code.starts_with("E-PARSE") {
+        "docs/language/spec.md#grammar"
+    } else {
+        "docs/language/spec.md#semantics"
+    };
+    let mut value = json!({"code":d.code,"severity":"error","file":file,
         "range":{"start":pos(d.span.start),"end":pos(d.span.end)},
         "message":d.message,"cause":cause,"suggestions":[{"description":d.suggestion}],
-        "spec":"docs/language/spec.md#grammar"})
+        "spec":spec});
+    if let Some(span) = d.related {
+        value["related"] = json!([{"start":pos(span.start),"end":pos(span.end)}]);
+    }
+    value
 }
 
-fn check(path: &str) -> Report {
+fn check(path: &str, semantic: bool) -> Report {
     let p = Path::new(path);
     let cwd = env::current_dir().ok();
     let file = cwd
@@ -125,7 +149,12 @@ fn check(path: &str) -> Report {
             "Save the source as UTF-8",
         );
     };
-    match aion_syntax::parse(source) {
+    let result = if semantic {
+        aion_syntax::check(source)
+    } else {
+        aion_syntax::parse(source).map(|_| ())
+    };
+    match result {
         Ok(_) => Report::ok(),
         Err(errors) => Report {
             status: 1,
@@ -203,18 +232,26 @@ fn main() -> ExitCode {
     let machine = args.iter().any(|s| s == "--json");
     let usage = || Report::fail(2, "E-USAGE-001", None, "Invalid arguments", HELP);
     let Some(args) = args.iter().map(|s| s.to_str()).collect::<Option<Vec<_>>>() else {
-        return usage().emit(machine);
+        return usage().emit(machine, false);
     };
+    let semantic = args.first() == Some(&"check") && !args.contains(&"--syntax-only");
     let report = match args.as_slice() {
         [] | ["--help"] | ["-h"] => {
             println!("{HELP}");
             return ExitCode::SUCCESS;
         }
         ["new", name] | ["new", name, "--template", "cli"] => create(name),
-        ["check", path] | ["check", path, "--json"] | ["check", "--json", path]
-            if !path.starts_with('-') =>
-        {
-            check(path)
+        ["check", rest @ ..] => {
+            let mut files = rest.iter().filter(|s| !s.starts_with('-'));
+            match files.next() {
+                Some(path)
+                    if rest.len() == 1 + usize::from(machine) + usize::from(!semantic)
+                        && files.next().is_none() =>
+                {
+                    check(path, semantic)
+                }
+                _ => usage(),
+            }
         }
         ["new", _, "--template", _]
         | [
@@ -226,10 +263,10 @@ fn main() -> ExitCode {
             3,
             "NOT_IMPLEMENTED",
             None,
-            "Unavailable in 0.1.0",
+            concat!("Unavailable in ", env!("CARGO_PKG_VERSION")),
             "See milestones M1–M11 in AION/plano/29_ROADMAP.md",
         ),
         _ => usage(),
     };
-    report.emit(machine)
+    report.emit(machine, semantic)
 }

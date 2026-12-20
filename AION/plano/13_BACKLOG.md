@@ -16,6 +16,6 @@
 - [x] Criar schema de diagnósticos e testes de contrato.
 - [x] Implementar lexer/parser e fixtures.
 - [x] Implementar `aion check` com códigos de erro estáveis.
-- [ ] Implementar subset tipado e compile-pass/fail.
+- [x] Implementar subset tipado e compile-pass/fail.
 - [ ] Prototipar IR e backend mínimo.
 - [ ] Implementar release gate e relatórios verificáveis.

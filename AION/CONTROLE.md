@@ -29,7 +29,7 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | P03 | Concluída · Codex · 2026-12-19 | [Oito fichas e síntese](design/LANGUAGE_RESEARCH.md) para L01, L26–L29, L35, L36 e L43. Registro 3 |
 | P04 | Concluída · Codex · 2026-12-19 | [50 fichas e síntese](design/LANGUAGE_RESEARCH.md), [23 ferramentas em sete grupos](design/TOOL_COMPARISON.md), sobreposições consolidadas e adiamentos justificados. Registro 5 |
 | P05 | Concluída · Codex · 2026-12-19 | [Revisão de v0](design/V0_DECISIONS.md), especificação, ADR-0002 e testes de compatibilidade. M0.1 documental concluído. Registro 6 |
-| E01 | Validação local concluída · Codex · 2026-12-19 | Windows e Ubuntu passaram duas vezes. [Registro 7](HISTORICO.md). CI remota pendente de repositório e autorização de envio |
-| E02 | Futuro | Concluir M1 e avançar por dependências de M2 a M11 com evidência por marco |
+| E01 | M0 concluído · 2026-12-19 | [GitHub Actions 935017d](https://github.com/flavioguisantos/aion/actions/runs/50568646586) aprovado em Windows e Ubuntu |
+| E02 | M1 concluído localmente · Codex · 2026-12-19 | 18 testes por host, 44 programas de conformidade, JSON 1.0/1.1 e entrada para fuzzing. Registro 8 |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.

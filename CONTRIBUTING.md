@@ -21,3 +21,7 @@ pwsh -NoProfile -File tests/ci.ps1 && wsl.exe -d AION-Ubuntu-24.04 -u aionci --e
 The WSL helper expects a non-root user, Python 3.11+, PowerShell 7.5+, GCC, the pinned Rust distribution at `~/rust-1.90.0` and a populated Cargo cache. It copies build inputs to a fresh Linux directory, runs Cargo offline and removes the temporary copy. It does not install a distribution. WSL mounts can still expose host files. Only run trusted project inputs.
 
 **Local storage:** If the WSL disk is registered under `.local-tools/wsl-aion`, preserve that directory when cleaning or moving the checkout. Git ignores it.
+
+## Frontend conformance
+
+Add complete modules to `tests/compile-pass/m1` or `tests/compile-fail/m1`. A negative fixture starts with a comment containing its single expected code. The Rust suite reads each twice, checks deterministic output and exercises bounded mutations. To replay one parser input in an isolated workspace, pipe bytes to `cargo run --locked -p aion-syntax --example fuzz_stdin`. This entry point accepts up to 1 MiB. Ordinary diagnostics are expected. Panics and hangs need investigation.

@@ -31,8 +31,8 @@ impl Project {
         let out = self.run(&["check", name, "--json"], status);
         assert!(out.stderr.is_empty());
         let v: Value = serde_json::from_slice(&out.stdout).unwrap();
-        assert_eq!(v["scope"], "syntax");
-        assert_eq!(v["schema_version"], "1.0");
+        assert_eq!(v["scope"], "semantic");
+        assert_eq!(v["schema_version"], "1.1");
         v
     }
 }
@@ -61,6 +61,30 @@ fn create_check_and_preserve_user_work() {
     }
     p.run(&["new", "app", "--template", "web"], 3);
     assert!(!p.0.join("app").exists());
+}
+
+#[test]
+fn versioned_static_check_and_related_location() {
+    let p = Project::new();
+    let path = p.0.join("sample.aion");
+    fs::write(
+        &path,
+        include_str!("../../../tests/compile-fail/duplicate.aion"),
+    )
+    .unwrap();
+    let report = p.check("sample.aion", 1);
+    let err = &report["diagnostics"][0];
+    assert_eq!(err["code"], "E-RESOLVE-002");
+    assert_eq!(err["range"]["start"]["line"], 4);
+    assert_eq!(err["related"][0]["start"]["line"], 3);
+    let out = p.run(&["check", "--syntax-only", "sample.aion", "--json"], 0);
+    let legacy: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(legacy["scope"], "syntax");
+    assert_eq!(legacy["schema_version"], "1.0");
+    fs::write(&path, include_str!("../../../tests/compile-pass/cart.aion")).unwrap();
+    p.check("sample.aion", 0);
+    p.run(&["check", "sample.aion", "--syntax-only"], 1);
+    p.run(&["check", "--json", "--json", "sample.aion"], 2);
 }
 
 #[test]

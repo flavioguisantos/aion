@@ -81,3 +81,13 @@ wsl.exe -d AION-Ubuntu-24.04 -u aionci --exec python3 tests/ci-wsl.py
 ```
 
 Ambos retornaram 0. Formatação, build travado, Clippy com avisos como erros, 11 testes Rust (zero falhas ou ignorados por sistema) e contratos de manifesto, alvo e diagnósticos aprovados. Atualizados CONTRIBUTING.md, docs/targets/compatibility.md e plano §16. Git check-ignore confirmou exclusão do disco WSL. Sem publicação ou execução no GitHub Actions. Próximo passo: obter destino remoto e autorização de envio para verificar os runners hospedados de M0. Nenhum programa AION foi executado.
+
+## Registro 8 · 2026-12-19 · Codex · E01/E02
+
+O usuário informou o primeiro push e solicitou avançar. git status -sb, git branch -vv e git rev-parse HEAD confirmaram main limpa em 935017dc703ca13a90c46db97a6ef6b928d411f7, com origin/main em flavioguisantos/aion.
+
+Revisão 17. Conector GitHub consultado pelo SHA e evento push. [Execução 50568646586](https://github.com/flavioguisantos/aion/actions/runs/50568646586) concluída com sucesso nos jobs check (windows-2025) e check (ubuntu-24.04). M0 concluído. Início do M1 local, sem alterar o exemplo hello do usuário.
+
+Revisão 18. ADR-0028, lexer, parser m1, análise semântica e CLI com seleção de versão. A primeira execução de Clippy detectou result_large_err após incluir a posição relacionada. Ajustada para alocação opcional. Cache incremental no Windows sem suporte a hard links nesta sessão. Desabilitar a compilação incremental apenas na validação local.
+
+Revisão 19. Resolvido também large_enum_variant com indireção nas ramificações. Cargo.toml e Cargo.lock em 0.2.0, sem novas dependências. Alterações em crates/aion-cli e aion-syntax, schemas/diagnostic.schema.json, tests, README, CONTRIBUTING, docs de linguagem, arquitetura, segurança, compatibilidade e ADRs. Executados cargo fmt --all, cargo check --workspace --offline e ambos os comandos do registro 7 (CARGO_INCREMENTAL=0 no Windows). 18 testes por ambiente, zero falhas e zero ignorados, incluindo 20 programas válidos e 24 inválidos em tests/compile-{pass,fail}/m1, contratos positivos e negativos, testes de mutação e profundidade. `aion check ... --json` aceitou hello/src/main.aion e tests/compile-pass/cart.aion e rejeitou tests/compile-fail/duplicate.aion na linha 4 com referência à 3. `Get-Content tests/compile-pass/cart.aion -Raw | cargo run --offline --locked -q -p aion-syntax --example fuzz_stdin` passou, sem campanha prolongada. git diff --exit-code -- hello limpo. CI remota cobre apenas M0. Próximo incremento E03.

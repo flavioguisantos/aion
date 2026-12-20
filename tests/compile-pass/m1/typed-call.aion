@@ -1,0 +1,3 @@
+module sample;
+pub fn main() -> i32 { return choose(true, 5); }
+fn choose(ok: bool, n: i32) -> i32 { if ok { return n; } else { return 0; } }

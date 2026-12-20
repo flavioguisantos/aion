@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 15 · 2026-12-19 · E01 validada localmente · [Registro 7](HISTORICO.md)**
+**Revisão 19 · 2026-12-19 · M1 validado localmente · [Registro 8](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -8,11 +8,11 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 
 - Entregue na documentação — plano em 34 módulos, pesquisa organizada em nove notas e matriz inicial com 50 referências. [Índice](README.md).
 - Aprovado — pesquisa comparativa antes da gramática v0 e orquestrador opcional com nove papéis selecionados por tarefa no M5. [Decisões e tarefas](CONTROLE.md).
-- Em aberto — tipagem, memória, efeitos, concorrência, nome definitivo e licença.
-- D08 autoriza o primeiro incremento. [CLI experimental](../README.md) em Rust 1.90.0, comandos `new` e `check --json` apenas sintático. Onze testes e contratos passaram em Windows e Ubuntu 24.04.5. [Registro 7](HISTORICO.md) contém os comandos. Git local sem commit. Não há geração de executáveis AION nem destinos certificados.
+- Em aberto — propriedade, efeitos, concorrência, nome definitivo e licença.
+- [CLI 0.2.0](../README.md) em Rust 1.90.0. M1 verifica nomes e tipos por padrão (JSON 1.1), legado via --syntax-only (1.0). 18 testes por ambiente. [Registro 7](HISTORICO.md) contém os comandos básicos.
 - P02–P04 concluídas. [50 fichas](design/FEATURE_COMPARISON_MATRIX.md) e [23 ferramentas em sete grupos](design/TOOL_COMPARISON.md) com validação documental. Experimentos e benchmarks pendentes.
 - **P05 concluída** — [12 decisões](design/V0_DECISIONS.md), [sintaxe 0.1](../docs/language/spec.md) delimitada e três testes novos. Nenhuma tarefa ativa.
-- **E01 local concluída** — preservar .local-tools/wsl-aion, que contém o disco registrado de AION-Ubuntu-24.04. CI remota de M0 pendente. Sem remoto configurado. Solicitar destino e autorização antes de enviar. Após M0, iniciar resolução de nomes em M1.
+- E02 validado localmente. E03 a seguir.
 
 ## Regra permanente D10 — alerta sonoro do Windows
 

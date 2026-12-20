@@ -1,8 +1,11 @@
-//! Experimental, single-file AION syntax. No I/O, name resolution or execution.
+//! Single-file AION frontend. No I/O or execution.
 mod lexer;
+pub mod m1;
+mod semantics;
 use lexer::{Kind, Lexer, Token};
+pub use semantics::{check, check_module};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Position {
     pub line: usize,
     pub column: usize,
@@ -18,11 +21,12 @@ pub struct Span {
 pub struct Diagnostic {
     pub code: &'static str,
     pub span: Span,
+    pub related: Option<Box<Span>>,
     pub message: String,
     pub suggestion: String,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Node<'a> {
     pub text: &'a str,
     pub span: Span,
@@ -58,6 +62,7 @@ impl<'a> Parser<'a> {
         Diagnostic {
             code: "E-PARSE-001",
             span: self.token.span,
+            related: None,
             message: format!("Expected {what}"),
             suggestion: format!("Provide {what} here"),
         }
@@ -136,7 +141,7 @@ impl<'a> Parser<'a> {
 }
 
 pub fn parse(source: &str) -> Result<Program<'_>, Vec<Diagnostic>> {
-    let mut lexer = Lexer::new(source);
+    let mut lexer = Lexer::new(source, false);
     let token = lexer.next().map_err(|e| vec![e])?;
     let mut parser = Parser {
         lexer,

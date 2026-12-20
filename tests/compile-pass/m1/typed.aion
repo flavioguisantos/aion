@@ -1,0 +1,2 @@
+module sample;
+pub fn main() -> i32 { let n: i32 = 7; return n; }

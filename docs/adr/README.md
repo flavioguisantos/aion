@@ -9,3 +9,4 @@
 - [0007 Package integrity](0007-package-integrity.md) — Proposed
 - [0008 Target descriptors](0008-target-descriptors.md) — Proposed
 - [0009 Native and WebAssembly](0009-native-and-webassembly.md) — Proposed
+- [0028 Single-module static analysis](0028-static-check.md) — Implemented in 0.2

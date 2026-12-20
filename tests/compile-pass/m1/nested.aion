@@ -1,0 +1,3 @@
+module sample;
+pub fn main() -> i32 { return id(id(2)); }
+fn id(x: i32) -> i32 { return x; }

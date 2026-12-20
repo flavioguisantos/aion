@@ -1,0 +1,4 @@
+// E-RESOLVE-002
+module sample;
+pub fn main() -> i32 { return 0; }
+fn f(x: i32, x: bool) -> i32 { return 0; }

@@ -1,0 +1,4 @@
+// E-TYPE-001
+module sample;
+pub fn main() -> i32 { return id(true); }
+fn id(x: i32) -> i32 { return x; }

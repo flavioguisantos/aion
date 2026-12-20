@@ -1,0 +1,2 @@
+module sample;
+pub fn main() -> i32 { let b: bool = true; if b { return 1; } else { return 0; } }
