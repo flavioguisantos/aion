@@ -18,6 +18,16 @@ try {
     if ($LASTEXITCODE) { throw "TOML parsing failed" }
     Assert-Contract project-manifest $manifest $true
     Assert-Contract project-manifest ($manifest.Replace('src/main.aion','../bad')) $false
+    $cart = "$root/tests/projects/cart"
+    foreach ($path in "$cart/aion.toml", "$cart/packages/pricing/aion.toml") {
+        $doc = & $Python -c "import json,tomllib,sys; print(json.dumps(tomllib.load(open(sys.argv[1],'rb'))))" $path
+        if ($LASTEXITCODE) { throw "Project TOML parsing failed" }
+        Assert-Contract project-manifest $doc $true
+    }
+    Assert-Contract project-manifest ($doc.Replace('wasm32-wasip1','linux-x86_64')) $false
+    $frozen = & $bin check $cart --locked --json
+    if ($LASTEXITCODE) { throw "Frozen cart failed" }
+    Assert-Contract diagnostic $frozen $true
     $target = Get-Content -Raw "$PSScriptRoot/target.json"
     Assert-Contract target $target $true
     Assert-Contract target ($target.Replace('planned','certified')) $false

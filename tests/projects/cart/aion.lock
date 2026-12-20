@@ -1,0 +1,33 @@
+{
+  "lock_version": 1,
+  "packages": [
+    {
+      "dependencies": [
+        "pricing"
+      ],
+      "entry": "src/main.aion",
+      "manifest": "aion.toml",
+      "manifest_sha256": "16a016a1c279d8d123646baeae27f2c4f20f27f85bbdaba36e487df52e81f34f",
+      "name": "cart",
+      "source_sha256": "90cc67f3f06b2c899498ac5006598af5ac7153fc5f62bef0d5577e9648aedc6e",
+      "targets": [
+        "linux-x86_64"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "dependencies": [],
+      "entry": "packages/pricing/src/lib.aion",
+      "manifest": "packages/pricing/aion.toml",
+      "manifest_sha256": "b858755045214044eb5544441010a2d00466b5109fdfaa936f69566b471bc9ab",
+      "name": "pricing",
+      "source_sha256": "e39677d4ab3f6ce45ef9de5bb2bb5910f0a56da27c7f48ffe1b7a4781ffc7b2b",
+      "targets": [
+        "linux-x86_64",
+        "wasm32-wasip1"
+      ],
+      "version": "0.1.0"
+    }
+  ],
+  "root": "cart"
+}

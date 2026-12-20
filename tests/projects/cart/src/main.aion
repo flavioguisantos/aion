@@ -1,0 +1,6 @@
+module cart;
+import pricing::total;
+
+pub fn main() -> i32 {
+    return total(3, 125);
+}

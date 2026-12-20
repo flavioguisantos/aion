@@ -2,7 +2,7 @@
 
 [Índice](../README.md) · [Memória](../MEMORIA.md) · Planejamento
 
-Exemplo **proposto**, não parser já existente:
+E05 implementa o [subconjunto local](../../docs/adr/0007-package-integrity.md) para CLI e bibliotecas, com um produto por pacote. [Exemplo verificado](../../tests/projects/cart/aion.toml). O exemplo fullstack abaixo continua proposto.
 
 ```toml
 schema_version = "1.0"

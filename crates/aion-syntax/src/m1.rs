@@ -26,6 +26,7 @@ impl Type {
 #[derive(Debug)]
 pub struct Module<'a> {
     pub name: Node<'a>,
+    pub imports: Vec<(Node<'a>, Node<'a>)>,
     pub functions: Vec<Function<'a>>,
 }
 
@@ -94,11 +95,24 @@ pub fn parse(source: &str) -> Parsed<Module<'_>> {
     p.take("module")?;
     let name = p.atom(false)?;
     p.take(";")?;
+    let mut imports = Vec::new();
+    while p.eat("import")? {
+        let package = p.atom(false)?;
+        p.take(":")?;
+        p.take(":")?;
+        let symbol = p.local_name()?;
+        p.take(";")?;
+        imports.push((package, symbol));
+    }
     let mut functions = vec![p.function()?];
     while p.token.kind != Kind::End {
         functions.push(p.function()?);
     }
-    Ok(Module { name, functions })
+    Ok(Module {
+        name,
+        imports,
+        functions,
+    })
 }
 
 impl<'a> Parser<'a> {

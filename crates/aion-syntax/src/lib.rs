@@ -3,7 +3,7 @@ mod lexer;
 pub mod m1;
 mod semantics;
 use lexer::{Kind, Lexer, Token};
-pub use semantics::{check, check_module};
+pub use semantics::{check, check_module, check_with_dependencies};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Position {

@@ -1,6 +1,6 @@
 # AION
 
-Experimental static checker and CLI project generator. AION checks local names, function calls, i32 and bool types, mutable variables and terminal branches without an AI service. A separate [portability experiment](examples/shared-cart/README.md) compiles a small pure subset via Rust for Linux and WASI. General-purpose build, run, package resolution and target certification are pending.
+Experimental static checker and CLI project generator. AION checks local packages, names, function calls, i32 and bool types, mutable variables and terminal branches without an AI service. A separate [portability experiment](examples/shared-cart/README.md) compiles a small pure subset via Rust for Linux and WASI. General-purpose build, run, registry access and target certification are pending.
 
 The experimental [M3 checker](docs/language/spec.md) tracks resource moves, call-scoped borrows and declared effects. Compare [a valid transfer](tests/compile-pass/transfer.aion) with [use after move](tests/compile-fail/moved.aion). These checks are static only.
 
@@ -13,7 +13,10 @@ cargo build --workspace --locked
 cargo run --locked -p aion-cli -- new my-app --template cli
 cargo run --locked -p aion-cli -- check my-app/src/main.aion --json
 cargo run --locked -p aion-cli -- check tests/compile-pass/cart.aion --json
+cargo run --locked -p aion-cli -- check tests/projects/cart --locked --json
 ```
+
+The [cart project](tests/projects/cart/aion.toml) imports a public function from [pricing](tests/projects/cart/packages/pricing/src/lib.aion). After reviewing intentional changes, run `aion lock tests/projects/cart` to refresh the [local lockfile](docs/adr/0007-package-integrity.md). Commit it alongside the manifests and sources.
 
 A successful check returns an empty `diagnostics` list with `schema_version` 1.1 and `scope` set to `semantic`. Check `tests/compile-fail/duplicate.aion` to see a duplicate at line 4 and its first declaration at line 3. Clients using the original grammar and JSON 1.0 should add `--syntax-only`. The checker never runs AION code.
 

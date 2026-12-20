@@ -136,3 +136,172 @@ fn usage_limits_and_io() {
         assert_eq!(v["diagnostics"].as_array().unwrap().len(), 1);
     }
 }
+
+const CART: &str = include_str!("../../../tests/projects/cart/aion.toml");
+const MAIN: &str = include_str!("../../../tests/projects/cart/src/main.aion");
+const LIB: &str = include_str!("../../../tests/projects/cart/packages/pricing/aion.toml");
+const PRICE: &str = include_str!("../../../tests/projects/cart/packages/pricing/src/lib.aion");
+const LOCK: &str = include_str!("../../../tests/projects/cart/aion.lock");
+
+impl Project {
+    fn put(&self, path: &str, data: &str) {
+        let file = self.0.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, data).unwrap();
+    }
+    fn cart() -> Self {
+        let p = Self::new();
+        p.put("aion.toml", CART);
+        p.put("src/main.aion", MAIN);
+        p.put("packages/pricing/aion.toml", LIB);
+        p.put("packages/pricing/src/lib.aion", PRICE);
+        p
+    }
+    fn reject_project(&self, code: &str) {
+        assert_eq!(self.check(".", 1)["diagnostics"][0]["code"], code);
+    }
+}
+
+#[test]
+fn frozen_graph_is_portable_and_read_only() {
+    for ending in ["\n", "\r\n"] {
+        let p = Project::cart();
+        p.put(
+            "src/main.aion",
+            &MAIN.replace("\r\n", "\n").replace('\n', ending),
+        );
+        p.reject_project("E-LOCK-001");
+        assert!(!p.0.join("aion.lock").exists());
+        p.run(&["lock", ".", "--json"], 0);
+        let lock = p.0.join("aion.lock");
+        let expected = LOCK.replace("\r\n", "\n");
+        assert_eq!(fs::read_to_string(&lock).unwrap(), expected);
+        p.run(&["check", "--locked", "."], 0);
+        p.put(
+            "packages/pricing/src/lib.aion",
+            &PRICE.replace("count * cents", "count + cents"),
+        );
+        p.reject_project("E-LOCK-001");
+        assert_eq!(fs::read_to_string(&lock).unwrap(), expected);
+        p.run(&["lock", "."], 0);
+        p.check(".", 0);
+        p.put("aion.lock", "{}");
+        p.reject_project("E-LOCK-001");
+    }
+}
+#[test]
+fn no_dependencies_allow_unlocked_checks() {
+    let p = Project::new();
+    p.run(&["new", "my-app"], 0);
+    p.check("my-app", 0);
+    p.run(&["check", "my-app", "--locked"], 1);
+    p.run(&["lock", "my-app"], 0);
+    p.run(&["check", "my-app", "--locked"], 0);
+    p.run(&["check", "my-app", "--syntax-only"], 2);
+    p.run(&["lock", "my-app", "--locked"], 2);
+}
+#[test]
+fn public_imports_keep_types_and_effects() {
+    let p = Project::cart();
+    for (source, code) in [
+        (MAIN.replace("pricing", "other"), "E-IMPORT-001"),
+        (MAIN.replace("::total", "::missing"), "E-IMPORT-002"),
+        (MAIN.replace("3, 125", "true, 125"), "E-TYPE-001"),
+        (MAIN.replace("3, 125", "3"), "E-CALL-001"),
+        (MAIN.replace("pub fn main", "pub fn total"), "E-RESOLVE-002"),
+        (MAIN.replace("module cart", "module wrong"), "E-PACKAGE-002"),
+    ] {
+        p.put("src/main.aion", &source);
+        p.reject_project(code);
+    }
+    p.put("src/main.aion", MAIN);
+    p.put(
+        "packages/pricing/src/lib.aion",
+        &PRICE.replace("pub fn", "fn"),
+    );
+    p.reject_project("E-IMPORT-002");
+    p.put(
+        "packages/pricing/src/lib.aion",
+        &PRICE.replace("-> i32", "-> i32 effects [network]"),
+    );
+    let report = p.check(".", 1);
+    let error = &report["diagnostics"][0];
+    assert_eq!(error["code"], "E-EFFECT-001");
+    assert_eq!(error["related"][0]["start"]["line"], 2);
+    p.put(
+        "src/main.aion",
+        &MAIN.replace("-> i32", "-> i32 effects [network]"),
+    );
+    p.run(&["lock", "."], 0);
+    assert_eq!(
+        p.check("src/main.aion", 1)["diagnostics"][0]["code"],
+        "E-IMPORT-001"
+    );
+}
+#[test]
+fn transitive_edges_are_checked_but_not_reexported() {
+    let p = Project::cart();
+    let edge = "\n[dependencies]\nbase = { path = \"packages/base\", version = \"0.1.0\" }\n";
+    p.put("packages/pricing/aion.toml", &format!("{LIB}{edge}"));
+    p.put(
+        "packages/pricing/src/lib.aion",
+        "module pricing; import base::mul; pub fn total(a:i32,b:i32)->i32{return mul(a,b);}",
+    );
+    let base = LIB.replace("pricing", "base");
+    p.put("packages/base/aion.toml", &base);
+    p.put(
+        "packages/base/src/lib.aion",
+        &PRICE.replace("pricing", "base").replace("total", "mul"),
+    );
+    p.run(&["lock", "."], 0);
+    p.check(".", 0);
+    p.put(
+        "src/main.aion",
+        &MAIN.replace("pricing", "base").replace("total", "mul"),
+    );
+    p.reject_project("E-IMPORT-001");
+    p.put("src/main.aion", MAIN);
+    p.put(
+        "packages/base/aion.toml",
+        &base.replace(", \"wasm32-wasip1\"", ""),
+    );
+    p.reject_project("E-IMPORT-003");
+    p.put(
+        "packages/base/aion.toml",
+        &format!("{base}{}", edge.replace("base", "pricing")),
+    );
+    p.reject_project("E-PACKAGE-003");
+}
+#[test]
+fn malformed_manifests_cannot_replace_the_lock() {
+    let p = Project::cart();
+    p.put("aion.lock", LOCK);
+    for doc in [
+        CART.replace("packages/", "../"),
+        CART.replace("packages/", "https://"),
+        CART.replace("packages/pricing", "packages/other"),
+        CART.replace("0.1.0", "0.2.0"),
+        CART.replace("src/main.aion", "../main.aion"),
+        format!("unknown=true\n{CART}"),
+        "[".into(),
+    ] {
+        p.put("aion.toml", &doc);
+        p.reject_project("E-MANIFEST-001");
+        p.run(&["lock", "."], 1);
+        assert_eq!(fs::read_to_string(p.0.join("aion.lock")).unwrap(), LOCK);
+    }
+}
+#[cfg(unix)]
+#[test]
+fn reject_linked_inputs_and_lock_destination() {
+    use std::os::unix::fs::symlink;
+    let p = Project::cart();
+    let other = Project::cart();
+    symlink(other.0.join("aion.toml"), p.0.join("aion.lock")).unwrap();
+    p.run(&["lock", "."], 3);
+    assert_eq!(fs::read_to_string(other.0.join("aion.toml")).unwrap(), CART);
+    let file = p.0.join("src/main.aion");
+    fs::remove_file(&file).unwrap();
+    symlink(other.0.join("src/main.aion"), file).unwrap();
+    assert_eq!(p.check(".", 3)["diagnostics"][0]["file"], "src/main.aion");
+}

@@ -1,3 +1,4 @@
+mod project;
 use aion_syntax::{Diagnostic, Position};
 use serde_json::{Value, json};
 use std::{
@@ -8,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json] [--syntax-only]\nChecks syntax, names and types in one module. No execution.\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\nStatic checks only. No execution.\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -81,6 +82,11 @@ fn diagnostic(file: &str, d: Diagnostic) -> Value {
         "E-MUT-001" => "Parameters and let bindings are immutable",
         "E-CALL-001" => "Argument count differs from the signature",
         "E-TYPE-001" => "Implicit conversions are not allowed",
+        "E-IMPORT-001" | "E-IMPORT-002" => {
+            "Imports require a direct dependency and a public function"
+        }
+        "E-EFFECT-001" => "The caller does not declare all required effects",
+        "E-OWN-001" | "E-OWN-002" | "E-OWN-003" => "Resource ownership rules prohibit this access",
         _ => "Input does not match the experimental grammar",
     };
     let spec = if d.code.starts_with("E-LEX") || d.code.starts_with("E-PARSE") {
@@ -163,15 +169,18 @@ fn check(path: &str, semantic: bool) -> Report {
     }
 }
 
+fn valid_name(name: &str) -> bool {
+    name.len() <= 64
+        && name.starts_with(|c: char| c.is_ascii_alphabetic())
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+        && !matches!(name, "module" | "fn" | "pub" | "let" | "return" | "i32")
+}
+
 fn create(name: &str) -> Report {
     let module = name.replace('-', "_");
-    if name.len() > 64
-        || !name.starts_with(|c: char| c.is_ascii_alphabetic())
-        || !module
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'_')
-        || matches!(name, "module" | "fn" | "pub" | "let" | "return" | "i32")
-    {
+    if !valid_name(name) {
         return Report::fail(
             2,
             "E-NAME-001",
@@ -234,21 +243,37 @@ fn main() -> ExitCode {
     let Some(args) = args.iter().map(|s| s.to_str()).collect::<Option<Vec<_>>>() else {
         return usage().emit(machine, false);
     };
-    let semantic = args.first() == Some(&"check") && !args.contains(&"--syntax-only");
+    let semantic =
+        matches!(args.first(), Some(&"check" | &"lock")) && !args.contains(&"--syntax-only");
     let report = match args.as_slice() {
         [] | ["--help"] | ["-h"] => {
             println!("{HELP}");
             return ExitCode::SUCCESS;
         }
         ["new", name] | ["new", name, "--template", "cli"] => create(name),
-        ["check", rest @ ..] => {
+        [cmd @ ("check" | "lock"), rest @ ..] => {
+            let locked = rest.contains(&"--locked");
             let mut files = rest.iter().filter(|s| !s.starts_with('-'));
             match files.next() {
                 Some(path)
-                    if rest.len() == 1 + usize::from(machine) + usize::from(!semantic)
+                    if rest.len()
+                        == 1 + usize::from(machine)
+                            + usize::from(!semantic)
+                            + usize::from(locked)
                         && files.next().is_none() =>
                 {
-                    check(path, semantic)
+                    if *cmd == "lock" || Path::new(path).is_dir() {
+                        if !semantic || (*cmd == "lock" && locked) {
+                            usage()
+                        } else {
+                            project::run(Path::new(path), *cmd == "lock", locked)
+                                .unwrap_or_else(|error| error)
+                        }
+                    } else if locked {
+                        usage()
+                    } else {
+                        check(path, semantic)
+                    }
                 }
                 _ => usage(),
             }

@@ -115,3 +115,13 @@ Executados cargo fmt --all, cargo test --locked -p aion-syntax --test m3 (6/6), 
 ## Registro 12 · 2026-12-20 · Codex · Publicação E04
 
 Revisão 23. git diff --cached --check passou. O primeiro push de d7bc483 falhou na validação da cadeia de certificados pelo OpenSSL. Resolvido com `git -c http.sslBackend=schannel push origin main`, mantendo TLS e sem alterar configuração persistente. git ls-remote confirmou o mesmo SHA de HEAD em main. [CI de E04](https://github.com/flavioguisantos/aion/actions/runs/50636306187) aprovada no Windows 2025 e Ubuntu 24.04. Atualizados controle, histórico e memória. Próxima tarefa E05.
+
+## Registro 13 · 2026-12-20 · Codex · E05
+
+Revisão 24. [CI do fechamento E04](https://github.com/flavioguisantos/aion/actions/runs/50636449308) aprovada em 92dd0c1. Implementados aion lock DIR e aion check DIR --locked em crates/aion-cli, imports e assinaturas públicas em crates/aion-syntax. Atualizados Cargo.lock, schema de manifesto, contratos, testes CLI, [carrinho local](../tests/projects/cart/aion.toml), README, especificação, ADR-0007, modelo de ameaças e plano §§13/20.
+
+Cargo fetch falhou por DNS na sandbox. Nova execução autorizada baixou toml 0.8.23 e sha2 0.10.9 com dependências fixadas no cache do projeto. Conferidas licenças declaradas com cargo metadata --offline --locked. Cache e índice copiados sem sobrescrever para aionci no Ubuntu isolado. Sem auditoria independente.
+
+Executados cargo fmt --all, cargo clippy --offline --locked --workspace --all-targets -- -D warnings, cargo test --locked --offline -p aion-cli --test cli, tests/ci.ps1 no Windows e wsl.exe -d AION-Ubuntu-24.04 -u aionci --exec python3 tests/ci-wsl.py --m2. 32 testes Windows e 33 Ubuntu (teste adicional de links Unix), zero falhas, contratos e regressão Linux/WASI aprovados. Geração idêntica do lock em diretórios temporários com LF e CRLF. Cobertos ciclos, alterações, caminhos inválidos, imports transitivos, privados, tipos, efeitos e destinos. aion check hello --json e aion check tests/projects/cart --locked --json passaram. git diff --check e git diff --exit-code -- hello limpos.
+
+Escopo estático local, versão 0.1.0, CLI Linux e bibliotecas Linux/WASI. Sem registro remoto, scripts, execução multipacote, assinatura ou garantia de build binário reproduzível. E06 segue com biblioteca comum e adaptadores. Registrar publicação da E05 no próximo registro conforme D12.

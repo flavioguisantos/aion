@@ -1,0 +1,5 @@
+module pricing;
+
+pub fn total(count: i32, cents: i32) -> i32 {
+    return count * cents;
+}

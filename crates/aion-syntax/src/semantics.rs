@@ -15,6 +15,7 @@ struct Local {
 #[derive(Default)]
 struct Checker<'a> {
     functions: BTreeMap<&'a str, &'a Function<'a>>,
+    imports: BTreeMap<&'a str, Span>,
     locals: BTreeMap<&'a str, Local>,
     errors: Vec<Diagnostic>,
     effects: &'a [Node<'a>],
@@ -28,12 +29,63 @@ pub fn check(source: &str) -> Result<(), Vec<Diagnostic>> {
 }
 
 pub fn check_module(module: &m1::Module<'_>) -> Result<(), Vec<Diagnostic>> {
+    check_with_dependencies(module, &BTreeMap::new())
+}
+
+/// Only the direct dependencies of this module may supply public functions.
+pub fn check_with_dependencies<'a>(
+    module: &'a m1::Module<'a>,
+    dependencies: &BTreeMap<&str, &'a m1::Module<'a>>,
+) -> Result<(), Vec<Diagnostic>> {
     let mut checker = Checker::default();
     for function in &module.functions {
         if let Some(previous) = checker.functions.get(function.name.text) {
             checker.duplicate(function.name, previous.name.span);
         } else {
             checker.functions.insert(function.name.text, function);
+        }
+    }
+    let mut exports = BTreeMap::new();
+    for &(package, symbol) in &module.imports {
+        let Some(dep) = dependencies.get(package.text) else {
+            checker.error(
+                "E-IMPORT-001",
+                package.span,
+                format!("Undeclared package {}", package.text),
+                "Check the project directory and declare a direct dependency",
+                None,
+            );
+            continue;
+        };
+        let public = exports.entry(package.text).or_insert_with(|| {
+            dep.functions
+                .iter()
+                .filter(|f| f.public)
+                .map(|f| (f.name.text, f))
+                .collect::<BTreeMap<_, _>>()
+        });
+        let Some(&export) = public.get(symbol.text) else {
+            checker.error(
+                "E-IMPORT-002",
+                symbol.span,
+                format!("Missing public function {}", symbol.text),
+                "Import a public function from this package",
+                None,
+            );
+            continue;
+        };
+        if let Some(previous) = checker.functions.get(symbol.text) {
+            checker.duplicate(
+                symbol,
+                checker
+                    .imports
+                    .get(symbol.text)
+                    .copied()
+                    .unwrap_or(previous.name.span),
+            );
+        } else {
+            checker.functions.insert(symbol.text, export);
+            checker.imports.insert(symbol.text, symbol.span);
         }
     }
     for function in &module.functions {
@@ -254,7 +306,7 @@ impl<'a> Checker<'a> {
                             args.len()
                         ),
                         "Match the declared parameter list",
-                        Some(f.name.span),
+                        Some(self.imports.get(name.text).copied().unwrap_or(f.name.span)),
                     ),
                     _ => (),
                 }
@@ -266,7 +318,7 @@ impl<'a> Checker<'a> {
                                 name.span,
                                 format!("Call to {} requires effect {}", name.text, effect.text),
                                 "Declare the required effect on the caller or remove the call",
-                                Some(effect.span),
+                                Some(self.imports.get(name.text).copied().unwrap_or(effect.span)),
                             );
                         }
                     }

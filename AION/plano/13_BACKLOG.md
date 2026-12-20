@@ -10,7 +10,7 @@
 - [ ] ADR-0004: typed IR e estratégia LLVM.
 - [ ] ADR-0005: capabilities e sandbox enforcement.
 - [ ] ADR-0006: MCP stdio, permissões e superfície de ferramentas.
-- [ ] ADR-0007: pacote, lockfile e política de supply chain.
+- [x] [ADR-0007](../../docs/adr/0007-package-integrity.md) — pacotes e lockfile locais. Registro remoto, assinaturas e auditoria seguem pendentes.
 - [x] Incluir ADR-0008 e ADR-0009 da seção 30 no M0 para orientar os dois destinos de M2.
 - [x] Criar workspace Cargo e CI.
 - [x] Criar schema de diagnósticos e testes de contrato.

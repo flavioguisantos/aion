@@ -1,11 +1,12 @@
 # AION v0 · Static checker 0.2 with experimental M3 extensions
 
-The default checker validates a single module. It never executes a program. The [0.1 baseline](../../AION/design/V0_DECISIONS.md) remains available with `--syntax-only`. See [ADR-0028](../adr/0028-static-check.md).
+The checker validates a single file or local project. It never executes a program. The [0.1 baseline](../../AION/design/V0_DECISIONS.md) remains available with `--syntax-only` for files. See [ADR-0028](../adr/0028-static-check.md).
 
 ## Grammar
 
 ```ebnf
-program   = "module", id, ";", function, { function }, EOF ;
+program   = "module", id, ";", { import }, function, { function }, EOF ;
+import    = "import", id, ":", ":", name, ";" ;
 function  = [ "pub" ], "fn", name, "(", [ param, { ",", param } ], ")",
             "->", type, [ effects ], "{", { statement }, exit, "}" ;
 effects   = "effects", "[", [ effect, { ",", effect } ], "]" ;
@@ -47,6 +48,19 @@ The common lexical rules for id and integer appear below. Operators at the same 
 | E-OWN-002 | Move or conflicting loan during a borrow |
 | E-OWN-003 | Invalid borrow or use of a borrowed parameter as an owned value |
 | E-EFFECT-001 | Missing declared effect at a call |
+| E-IMPORT-001 | Missing direct dependency or import in standalone file mode |
+| E-IMPORT-002 | Function absent or private |
+| E-IMPORT-003 | A dependency lacks a required target |
+| E-MANIFEST-001 | Invalid TOML or unsupported manifest |
+| E-PACKAGE-001 | Package or aggregate source limit exceeded |
+| E-PACKAGE-002 | Module and package names disagree |
+| E-PACKAGE-003 | Dependency cycle |
+| E-LOCK-001 | Missing or stale lockfile |
+| E-IO-003 | Inaccessible, oversized or unsupported project file |
+
+### Local imports
+
+Write `import pricing::total;` after the module declaration and call `total(3, 125)`. Only public functions in declared direct libraries are visible through imports. Imported names share the function namespace. Collisions are errors. Type, ownership and effect checks apply across modules. Related call diagnostics point to the local import. Standalone file mode never resolves dependencies.
 
 ### M3 static subset
 
@@ -77,6 +91,9 @@ Use UTF-8 without BOM. Tokens use maximal matches. The words `module`, `pub`, `f
 `E-LEX-001` identifies an unsupported character, `002` an out-of-range number and `003` invalid UTF-8. `E-PARSE-001` indicates an expected token. Recovery inserts up to 16 missing statement terminators for analysis at a following let, return or closing brace. One further fatal error stops analysis. No source is rewritten.
 
 ## CLI
+
+- `aion check DIR [--locked] [--json]` checks the [local graph](../adr/0007-package-integrity.md) without writing. A missing lock is allowed only for a project with no dependencies and without `--locked`. Existing locks must match.
+- `aion lock DIR [--json]` validates the full graph before creating or replacing `aion.lock`. Review source and manifest changes first. Both directory commands use semantic report 1.1.
 
 - `aion new NAME [--template cli]` creates `NAME/aion.toml` and `NAME/src/main.aion`. Use 1–64 ASCII letters, digits, underscores or hyphens, starting with a letter. Avoid reserved words. Hyphens become underscores in the module name.
 - `aion check FILE [--json] [--syntax-only]` accepts a regular file up to 1 MiB. JSON mode writes a single [report](../../schemas/diagnostic.schema.json) to stdout. Human diagnostics use stderr. Scope identifies the requested analysis even when reading or parsing fails. Default is `semantic` with version 1.1. Legacy is `syntax` with version 1.0.
