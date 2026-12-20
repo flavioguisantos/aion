@@ -4,8 +4,10 @@ use super::{Result, Stage, Target, fs, hash, invalid, io, output_parent};
 use serde_json::{Value, json};
 use std::path::Path;
 
-const MANIFEST: &str = "application/vnd.oci.image.manifest.v1+json";
-const INDEX: &str = "application/vnd.oci.image.index.v1+json";
+pub(super) const MANIFEST: &str = "application/vnd.oci.image.manifest.v1+json";
+pub(super) const INDEX: &str = "application/vnd.oci.image.index.v1+json";
+pub(super) const CONFIG: &str = "application/vnd.oci.image.config.v1+json";
+pub(super) const LAYER: &str = "application/vnd.oci.image.layer.v1.tar";
 
 pub(super) fn check_static(work: &Path) -> Result<()> {
     let headers = tool(work, "readelf", &["-W", "-h", "-l", "-d", "server"])?;
@@ -60,11 +62,7 @@ pub(super) fn package(
     let layout = work.join("image");
     fs::create_dir_all(layout.join("blobs/sha256")).map_err(|_| io("image"))?;
     let binary_hash = hash(&fs::read(work.join("server")).map_err(|_| io("server"))?);
-    let layer = blob(
-        &layout,
-        "application/vnd.oci.image.layer.v1.tar",
-        &archive(work, &["server"], "--mode=0555")?,
-    )?;
+    let layer = blob(&layout, LAYER, &archive(work, &["server"], "--mode=0555")?)?;
     let lock_hash = hash(lock.as_bytes());
     let sbom_hash = hash(inventory.as_bytes());
     let config = json!({
@@ -73,11 +71,7 @@ pub(super) fn package(
             "Labels":{"org.aion.lock.sha256":lock_hash,"org.aion.sbom.sha256":sbom_hash}},
         "rootfs":{"type":"layers","diff_ids":[layer["digest"]]}
     });
-    let config = blob(
-        &layout,
-        "application/vnd.oci.image.config.v1+json",
-        config.to_string().as_bytes(),
-    )?;
+    let config = blob(&layout, CONFIG, config.to_string().as_bytes())?;
     let manifest = json!({"schemaVersion":2,"mediaType":MANIFEST,"config":config,"layers":[layer]});
     let mut descriptor = blob(&layout, MANIFEST, manifest.to_string().as_bytes())?;
     let tag = format!("aion-server:{}", &binary_hash[..16]);

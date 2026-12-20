@@ -247,3 +247,13 @@ Consulta de andamento. HEAD e origin/main em 5afd2375eba08ca14d16692fb632969e1c6
 O usuário adotou [D13](MODELOS.md) sem aprovação por tarefa. A proposta anterior de aguardar confirmação foi descartada. Consultados [modelos](https://learn.chatgpt.com/docs/models), [créditos](https://learn.chatgpt.com/docs/pricing), [subagentes](https://learn.chatgpt.com/docs/agent-configuration/subagents) e catálogo da sessão. A leitura inicial da resposta de preços foi corrigida após erro de formato. Sem medição de economia ou qualidade no projeto.
 
 Atualizados AGENTS.md, índice, §25, §29, controle e memória. Criada matriz para E18 e planejamento M4–M11. Preservado o registro 26 local da E17. Verificados links locais, cobertura dos marcos, seleção da E18 e git diff --check. Fase apenas documental, sem alteração do modelo principal, subagente iniciado ou execução da E18. Aplicar GPT-6.2 Sol com esforço médio ao receber a próxima tarefa E18. Registrar SHA e CI conforme D12.
+
+## Registro 28 · 2026-12-20 · Codex · E18
+
+Aberta E18 após conferir memória 38, controle, regras e D13. Delegação confirmada ao GPT-6.2 Sol com esforço médio, conforme a matriz. Interface acordada: `aion package oci-index --amd64 PATH --arm64 PATH --output DIRECTORY` para os arquivos OCI da E17. A revisão consultou [índice](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md), [descritores](https://github.com/opencontainers/image-spec/blob/v1.1.1/descriptor.md) e [layout](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-layout.md) OCI 1.1.1.
+
+P06 confirmada em b783cde no origin/main com [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50683538081). DNS do Git e acesso à distribuição WSL falharam na sandbox. A leitura remota e o Ubuntu x86_64 isolado funcionaram em execução autorizada.
+
+A CLI monta o índice de forma determinística, confere o encadeamento dos descritores aos blobs e grava o layout em um diretório novo. Atualizados testes, workflow CI, README, especificação, ADR-0027 e planos §§9/19/25. O workflow combina os arquivos validados pelo Docker em cada host nativo e retém o layout por 14 dias. Sem envio a registry.
+
+No Windows, o Python padrão 3.10.19 não incluiu tomllib. A suíte completa `tests/ci.ps1 -Python <Python 3.13>` passou com o Python 3.13.13 já instalado, incluindo formatação, build, Clippy, 45 testes Rust, contratos e teste do índice. Também passou a combinação do OCI amd64 da E16 com um fixture ARM64. A primeira rodada no WSL encontrou uma falha de Clippy corrigida antes da nova execução. O teste da combinação de dois arquivos nativos e Docker ARM64 depende da CI remota.

@@ -99,6 +99,7 @@ def container_test(path, report):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--docker", action="store_true")
+    parser.add_argument("--evidence", type=Path, help="Save the verified native archive")
     args = parser.parse_args()
     check(os.geteuid() != 0, "Non-root host required")
     with tempfile.TemporaryDirectory() as tmp:
@@ -132,6 +133,9 @@ def main():
         print("OCI layout, single static executable, HTTP and two identical builds passed", flush=True)
         if args.docker:
             container_test(path, report)
+        if args.evidence is not None:
+            args.evidence.mkdir(parents=True, exist_ok=True)
+            (args.evidence / "image.tar").write_bytes(image)
 
 
 if __name__ == "__main__":

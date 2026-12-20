@@ -49,8 +49,8 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | E15 | Publicada · M4 · Codex · 2026-12-20 | 8de0c7b, CI aprovada. [SBOM CycloneDX](../docs/adr/0016-server-sbom.md) do servidor. Registro 23 |
 | E16 | Publicada · M4 · Codex · 2026-12-20 | 5518388, CI e Docker aprovados. [OCI](../docs/adr/0016-server-sbom.md#e16-local-image) Linux x86_64. Registro 24 |
 | E17 | Publicada · M4 · Codex · 2026-12-20 | [Servidor e OCI nativos](../docs/adr/0027-linux-server-targets.md), 45 testes Windows e 49 Ubuntu x86_64. 5afd237, ARM64 e Docker aprovados na CI. Registros 25–26 |
-| E18 | Próxima · M4 · automática | [Índice OCI local](MODELOS.md#primeira-aplicação) amd64 e arm64, sem publicação. Complexidade média, criticidade alta. GPT-6.2 Sol · médio (medium) para integrar imagens existentes e validar descritores |
+| E18 | Implementada · CI pendente · M4 · Codex · 2026-12-20 | [Índice OCI local](../docs/adr/0027-linux-server-targets.md#e18-local-multi-platform-index) amd64 e arm64. Complexidade média, criticidade alta. GPT-6.2 Sol · médio (medium) integrou as imagens existentes e validou os descritores. Registro 28 |
 | C26 | Concluída · Codex · 2026-12-20 | Saldo de marcos e confirmação da E17 em controle, histórico e memória |
-| P06 | Concluída · Codex · 2026-12-20 | D13 documentada e recomendações verificadas. E18 permanece como próxima tarefa. Registro 27 |
+| P06 | Publicada · Codex · 2026-12-20 | D13 documentada e recomendações verificadas. b783cde com [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50683538081). Registros 27–28 |
 
 Para iniciar uma tarefa, registrar ID, responsável, data, arquivos em edição e [campos de seleção D13](MODELOS.md). Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.

@@ -49,16 +49,18 @@ const TARGETS: [Target; 2] = [
 ];
 
 impl Target {
+    fn matches_elf(self, header: &[u8]) -> bool {
+        header.starts_with(b"\x7fELF\x02\x01\x01")
+            && header.get(18..20) == Some(&self.machine.to_le_bytes())
+    }
+
     fn check_elf(self, path: &Path) -> Result<()> {
         use std::io::Read;
         let mut header = [0u8; 20];
         fs::File::open(path)
             .and_then(|mut file| file.read_exact(&mut header))
             .map_err(|_| io("server"))?;
-        // ELF64 little-endian, e_machine at byte 18.
-        if !header.starts_with(b"\x7fELF\x02\x01\x01")
-            || u16::from_le_bytes([header[18], header[19]]) != self.machine
-        {
+        if !self.matches_elf(&header) {
             return Err(invalid(
                 "server",
                 "E-BUILD-004",
@@ -79,6 +81,7 @@ const RUNTIME_LIB: &str = include_str!("../../../aion-server/src/lib.rs");
 const RUNTIME_WORKER: &str = include_str!("../../../aion-server/src/worker.rs");
 mod audit;
 mod oci;
+pub(crate) mod oci_index;
 mod osv;
 pub(crate) mod sbom;
 mod smoke;

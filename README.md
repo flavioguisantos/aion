@@ -45,6 +45,14 @@ aion package oci hello-api --product server --arch amd64 --json
 
 Find `image.tar`, `report.json` and `sbom.cdx.json` under `hello-api/out/server/linux-x86_64/oci/<run>/`. The archive contains just the static server in its filesystem. No registry or Docker daemon is needed for packaging.
 
+Combine the `image.tar` files from the two native builds into a new [local OCI image layout](docs/adr/0027-linux-server-targets.md#e18-local-multi-platform-index).
+
+```sh
+aion package oci-index --amd64 amd64/image.tar --arm64 arm64/image.tar --output hello-api-oci --json
+```
+
+The resulting `index.json` lists Linux amd64 and arm64. Both manifests and their blobs are available under `blobs/sha256/`. Assembly runs offline on Windows or Linux and reads the existing archives without rebuilding them.
+
 The [CycloneDX SBOM](docs/adr/0016-server-sbom.md) covers the locked AION and Cargo dependencies. Each server build writes `sbom.cdx.json` next to the executable and records its SHA-256 in `report.json`.
 
 The [offline audit](docs/adr/0031-server-audit.md) checks the project lock, permissions and runtime inventory. To [check for known vulnerabilities](docs/adr/0033-server-advisories.md), prepare a fresh local index with Python 3.11+ from the repository root. Use a new output path on each refresh.

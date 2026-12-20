@@ -51,7 +51,15 @@ jobs:
       - name: Verify reproducible OCI packaging and Docker lifecycle
         if: runner.os == 'Linux'
         shell: bash
-        run: python3 tests/oci.py --docker
+        run: python3 tests/oci.py --docker --evidence oci-image
+      - name: Retain the tested native OCI archive
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oci-image-${{ matrix.target }}
+          path: oci-image/image.tar
+          if-no-files-found: error
+          retention-days: 14
       - name: Retain the cart server SBOM, project lock and build report
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -61,5 +69,30 @@ jobs:
             evidence/sbom.cdx.json
             evidence/aion.lock
             evidence/report.json
+          if-no-files-found: error
+          retention-days: 14
+  oci-index:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: oci-image-*
+          path: images
+      - name: Verify the index of both native OCI images
+        shell: bash
+        run: |
+          cargo build --workspace --locked
+          python3 -B tests/oci_index.py --amd64 images/oci-image-linux-x86_64/image.tar \
+            --arm64 images/oci-image-linux-arm64/image.tar --output oci-index
+      - name: Retain the verified OCI image layout
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oci-index-linux
+          path: oci-index/
           if-no-files-found: error
           retention-days: 14

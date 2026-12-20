@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli|server|cart-server] [--target linux-x86_64|linux-arm64 (servers)]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64|arm64 [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64|linux-arm64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server|cart-server] [--target linux-x86_64|linux-arm64 (servers)]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64|arm64 [--json]\naion package oci-index --amd64 FILE --arm64 FILE --output DIRECTORY [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64|linux-arm64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -295,6 +295,40 @@ fn main() -> ExitCode {
             "--target",
             target @ ("linux-x86_64" | "linux-arm64"),
         ] => create(name, template, target),
+        ["package", "oci-index", rest @ ..] => {
+            let rest = rest.strip_suffix(&["--json"]).unwrap_or(rest);
+            let mut amd = None;
+            let mut arm = None;
+            let mut output = None;
+            for pair in rest.chunks(2) {
+                let (slot, path) = match pair {
+                    ["--amd64", path] => (&mut amd, path),
+                    ["--arm64", path] => (&mut arm, path),
+                    ["--output", path] => (&mut output, path),
+                    _ => return usage().emit(machine, true),
+                };
+                if path.is_empty()
+                    || path.starts_with('-')
+                    || slot.replace(Path::new(path)).is_some()
+                {
+                    return usage().emit(machine, true);
+                }
+            }
+            let (Some(amd), Some(arm), Some(output)) = (amd, arm, output) else {
+                return usage().emit(machine, true);
+            };
+            return match project::server::oci_index::run(amd, arm, output) {
+                Ok(report) => {
+                    if machine {
+                        println!("{report}");
+                    } else {
+                        eprintln!("Local OCI layout at {}", output.display());
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(report) => report.emit(machine, true),
+            };
+        }
         ["package", "oci", rest @ ..] => {
             let rest = rest.strip_suffix(&["--json"]).unwrap_or(rest);
             let (dir, flags) = match rest {

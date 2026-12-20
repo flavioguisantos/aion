@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 38 · 2026-12-20 · M4 parcial, P06 concluída · [Registro 27](HISTORICO.md)**
+**Revisão 40 · 2026-12-20 · M4 parcial, E18 implementada · [Registro 28](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -27,7 +27,7 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E15 publicada em 8de0c7b** — [SBOM CycloneDX](../docs/adr/0016-server-sbom.md) do servidor. CI aprovada.
 - **E16 publicada em 5518388** — [OCI Linux x86_64](../docs/adr/0016-server-sbom.md#e16-local-image) estático, dois builds idênticos. Amostra em target/e16. CI e Docker aprovados.
 - **E17 publicada em 5afd237** — [servidor e OCI nativos](../docs/adr/0027-linux-server-targets.md) para Linux GNU x86_64 e ARM64. 45 testes Windows e 49 Ubuntu x86_64. CI aprovada, inclusive ARM64 e Docker.
-- **Próxima tarefa E18 · M4** — GPT-6.2 Sol, médio (medium), para integrar imagens existentes em um índice OCI local para amd64 e arm64, sem publicação de imagem. Ver [controle](CONTROLE.md), [§9](plano/09_CONTAINERS.md) e [§25](plano/25_OCI_KUBERNETES.md).
+- **E18 implementada · M4** — [Índice OCI local](../docs/adr/0027-linux-server-targets.md#e18-local-multi-platform-index) para amd64 e arm64. GPT-6.2 Sol, médio (medium). A CI ainda precisa confirmar a composição com as duas imagens nativas.
 
 ## Regra permanente D13 — seleção automática por tarefa
 

@@ -25,6 +25,8 @@ E15 cobre o inventário de dependências do servidor do item 7. A CI Ubuntu vali
 
 E13 acrescenta [testes pela CLI](../../docs/adr/0032-server-tests.md) das sondas HTTP, rota do carrinho e SIGTERM em Linux GNU x86_64. O [relatório](../../schemas/server-test.schema.json) identifica o executável temporário e o lock. E16 testa a imagem em Docker na CI. E17 estende o servidor, o worker e a imagem a [Linux GNU ARM64 nativo](../../docs/adr/0027-linux-server-targets.md).
 
+E18 reúne as imagens Linux amd64 e arm64 em um [layout OCI local](../../docs/adr/0027-linux-server-targets.md#e18-local-multi-platform-index). Cada descritor identifica a plataforma e referencia o manifesto original pelo digest e tamanho.
+
 1. Codex cria projeto `hello-api` com `--template server`.
 2. Linguagem compila serviço mínimo que escuta HTTP (quando biblioteca de rede estiver disponível).
 3. CLI executa checks, testes e auditoria.
