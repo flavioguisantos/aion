@@ -1,6 +1,6 @@
 # AION
 
-Experimental static checker and CLI project generator. AION checks local names, function calls, i32 and bool types, mutable variables and terminal branches without an AI service. General-purpose build, run, package resolution and target certification are pending.
+Experimental static checker and CLI project generator. AION checks local names, function calls, i32 and bool types, mutable variables and terminal branches without an AI service. A separate [portability experiment](examples/shared-cart/README.md) compiles a small pure subset via Rust for Linux and WASI. General-purpose build, run, package resolution and target certification are pending.
 
 ## Try it
 

@@ -8,4 +8,6 @@
 
 6. Toque quatro vezes o alerta do console do Windows ao concluir cada tarefa, mesmo sem ação humana pendente, e ao pausar por bloqueio que exija intervenção. Siga D10 da memória.
 
+7. Ao final de cada fase, faça commit e push conforme D12 da memória. Confira o resultado no remoto.
+
 A continuidade depende de acesso aos mesmos arquivos atualizados. Se a memória estiver ausente ou divergente, confronte controle, histórico e arquivos reais antes de retomar.

@@ -10,3 +10,4 @@
 - [0008 Target descriptors](0008-target-descriptors.md) — Proposed
 - [0009 Native and WebAssembly](0009-native-and-webassembly.md) — Proposed
 - [0028 Single-module static analysis](0028-static-check.md) — Implemented in 0.2
+- [0029 Portability probe](0029-portability-probe.md) — Experimental M2 subset

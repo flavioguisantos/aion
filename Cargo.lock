@@ -11,6 +11,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "aion-ir"
+version = "0.2.0"
+dependencies = [
+ "aion-syntax",
+]
+
+[[package]]
 name = "aion-syntax"
 version = "0.2.0"
 

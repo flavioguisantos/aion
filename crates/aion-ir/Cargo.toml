@@ -1,0 +1,11 @@
+[package]
+name = "aion-ir"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aion-syntax = { path = "../aion-syntax" }

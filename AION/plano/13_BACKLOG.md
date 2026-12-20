@@ -17,5 +17,5 @@
 - [x] Implementar lexer/parser e fixtures.
 - [x] Implementar `aion check` com códigos de erro estáveis.
 - [x] Implementar subset tipado e compile-pass/fail.
-- [ ] Prototipar IR e backend mínimo.
+- [x] Prototipar IR e backend mínimo. [Prova Linux/WASI](../../examples/shared-cart/README.md).
 - [ ] Implementar release gate e relatórios verificáveis.

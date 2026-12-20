@@ -1,0 +1,10 @@
+fn main() {
+    let args: Result<Vec<i32>, _> = std::env::args().skip(1).map(|s| s.parse()).collect();
+    match args {
+        Ok(args) if args.len() == ARG_COUNT => match eval(&args) {
+            Some(value) => println!("{value}"),
+            None => println!("E-OVERFLOW"),
+        },
+        _ => { eprintln!("E-ARGUMENTS"); std::process::exit(2); }
+    }
+}

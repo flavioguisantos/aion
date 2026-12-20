@@ -17,6 +17,7 @@
 | D09 | Regra permanente do usuário | Registrar todo trabalho do projeto desde o início, a cada avanço, pausa e encerramento, conforme a [memória](MEMORIA.md) |
 | D10 | Regra permanente revisada | Quatro toques de alerta via console do Windows ao concluir cada tarefa ou ao pausar por bloqueio que exija intervenção |
 | D11 | Autorizado pelo usuário | Ubuntu 24.04 isolado no WSL, com ferramentas apenas nessa distribuição para validação Linux |
+| D12 | Regra permanente do usuário | Ao concluir cada fase, fazer commit e push da fase, verificar o remoto e registrar falhas |
 
 As aprovações D01–D04 tratam da direção e da documentação. Registrar novas decisões com ID, origem e escopo. Em caso de substituição, referenciar o ID anterior. Os [27 assuntos de ADR](plano/30_ADR_BACKLOG.md) começam na [seção 13](plano/13_BACKLOG.md) e já têm [nove registros iniciais](../docs/adr/README.md).
 
@@ -31,5 +32,8 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | P05 | Concluída · Codex · 2026-12-19 | [Revisão de v0](design/V0_DECISIONS.md), especificação, ADR-0002 e testes de compatibilidade. M0.1 documental concluído. Registro 6 |
 | E01 | M0 concluído · 2026-12-19 | [GitHub Actions 935017d](https://github.com/flavioguisantos/aion/actions/runs/50568646586) aprovado em Windows e Ubuntu |
 | E02 | M1 concluído localmente · Codex · 2026-12-19 | 18 testes por host, 44 programas de conformidade, JSON 1.0/1.1 e entrada para fuzzing. Registro 8 |
+| E03 | M2 experimental validado localmente · Codex · 2026-12-19 | [Carrinho em Linux e WASI](../examples/shared-cart/README.md), cinco vetores, quatro builds e 21 testes por host |
+| E04 | Em execução · Codex · 2026-12-19 | M3, propriedade e efeitos em crates, tests e docs. Pacotes, lockfile e gates seguem no [roadmap](plano/29_ROADMAP.md) |
+| G01 | Em execução · Codex · 2026-12-19 | Registrar D12 em AGENTS e AION, separar e publicar os arquivos de E02 e E03 |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.

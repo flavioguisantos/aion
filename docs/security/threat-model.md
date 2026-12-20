@@ -6,6 +6,7 @@
 | Local paths | Overwrite or traversal | Creation accepts a single project name. Directory and files use exclusive creation. A partial project can remain on I/O failure. Reads follow filesystem links. Avoid untrusted concurrent writers and special devices. |
 | Output | Injection or disclosure | JSON serialization escapes control characters. Reports can contain paths and identifiers. Treat diagnostics as untrusted data. |
 | Dependencies and CI | Compromised build script or runner | Locked versions, pinned checkout, read-only repository access, isolated builds. Independent license and vulnerability reviews remain pending. |
+| M2 portability probe | Generated code, build dependencies and runtime access | Only run reviewed fixtures inside an isolated test environment. The emitter interpolates numeric values and fixed operations. The harness invokes local compilers and programs with timeouts. WASI has no preopened folders. Neither Node WASI nor WSL by itself is a security boundary for arbitrary input. |
 | Future packages and agents | Privilege escalation or data leakage | No execution service is exposed. Require explicit permissions, isolation, quotas, review and approval before introducing one. |
 
 Review these boundaries whenever a capability, dependency or input format changes.

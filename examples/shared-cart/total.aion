@@ -1,0 +1,6 @@
+module cart;
+
+pub fn total(quantity: i32, cents: i32) -> i32 {
+    let subtotal = quantity * cents;
+    return subtotal;
+}

@@ -1,5 +1,6 @@
 """Run CI on the Linux filesystem without sharing Windows build artifacts."""
 
+import argparse
 import os
 from pathlib import Path
 import shutil
@@ -9,6 +10,9 @@ import tomllib
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--m2", action="store_true", help="Run the trusted cart on ELF and WASI")
+    opts = parser.parse_args()
     if os.geteuid() == 0:
         raise SystemExit("Run Linux CI as an unprivileged user.")
     root = Path(__file__).resolve().parents[1]
@@ -26,6 +30,9 @@ def main():
             ["pwsh", "-NoProfile", "-File", "tests/ci.ps1"],
             cwd=tmp, env=env, check=True,
         )
+        if opts.m2:
+            shutil.copytree(root / "examples/shared-cart", Path(tmp) / "examples/shared-cart")
+            subprocess.run(["python3", "tests/portability.py"], cwd=tmp, env=env, check=True)
 
 
 if __name__ == "__main__":
