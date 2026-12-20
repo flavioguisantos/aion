@@ -35,6 +35,11 @@ try {
     Assert-Contract server-audit ($audit.Replace('not_run','passed')) $false
     Assert-Contract server-audit ($audit.Replace('127.0.0.1','0.0.0.0')) $false
     Assert-Contract server-audit ($audit.Replace('"license"', '"unknown"')) $false
+    $scan = & $Python -I -B "$root/tests/osv.py" $bin
+    if ($LASTEXITCODE) { throw "OSV tests failed" }
+    Assert-Contract server-audit $scan $true
+    Assert-Contract server-audit ($scan.Replace('"schema_version":"1.1"','"schema_version":"1.0"')) $false
+    Assert-Contract server-audit ($scan.Replace('"findings"', '"missing"')) $false
     Assert-Contract project-manifest ($shop.Replace('receipts','../receipts')) $false
     Assert-Contract project-manifest ($shop.Replace('pricing','other')) $false
     Assert-Contract project-manifest ($shop.Replace('true','false')) $false

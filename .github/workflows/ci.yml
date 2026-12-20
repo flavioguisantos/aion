@@ -16,6 +16,19 @@ jobs:
           persist-credentials: false
       - shell: pwsh
         run: ./tests/ci.ps1
+      - name: Check locked server dependencies against the crates.io OSV export
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          work=$(mktemp -d)
+          curl -q --fail --silent --show-error --retry 2 --max-time 60 --max-filesize 33554432 \
+            https://storage.googleapis.com/osv-vulnerabilities/crates.io/all.zip -o "$work/osv.zip"
+          python3 -I -B tools/prepare_osv.py "$work/osv.zip" "$work/index.json"
+          cli="$PWD/target/debug/aion"
+          cd "$work"
+          "$cli" new shop --template cart-server
+          "$cli" lock shop
+          "$cli" audit shop --vulnerabilities index.json --json
       - name: Test the loopback HTTP adapter and server lifecycle
         if: runner.os == 'Linux'
         shell: bash

@@ -59,7 +59,7 @@ fn inventory(manifest: &str, lock: &str, review: &str) -> Result<Value> {
     )
 }
 
-pub(crate) fn audit(dir: &Path) -> Result<Value> {
+pub(crate) fn audit(dir: &Path, index: Option<&Path>) -> Result<Value> {
     let root = dir.canonicalize().map_err(|_| io(MANIFEST))?;
     let graph = resolve(&root, None)?;
     let server = graph
@@ -68,11 +68,16 @@ pub(crate) fn audit(dir: &Path) -> Result<Value> {
         .ok_or_else(|| invalid(MANIFEST, "E-SERVER-001", "Expected a server project"))?;
     verify_lock(&root, &graph, false, true)?;
     let lock: Value = serde_json::from_str(&graph.lock).map_err(|_| io("aion.lock"))?;
+    let runtime = runtime()?;
+    let (version, scan) = match index {
+        Some(path) => ("1.1", super::osv::scan(path, &runtime)?),
+        None => ("1.0", json!("not_run")),
+    };
     Ok(json!({
-        "schema_version":"1.0","scope":"server-audit","target":TARGET,"verified":false,
-        "vulnerability_scan":"not_run", "lock_sha256":hash(graph.lock.as_bytes()),
+        "schema_version":version,"scope":"server-audit","target":TARGET,"verified":false,
+        "vulnerability_scan":scan, "lock_sha256":hash(graph.lock.as_bytes()),
         "root":lock["root"],"packages":lock["packages"],
-        "capabilities":server.capabilities,"runtime":runtime()?
+        "capabilities":server.capabilities,"runtime":runtime
     }))
 }
 

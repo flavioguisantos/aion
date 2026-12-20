@@ -18,6 +18,7 @@ const MANIFEST: &str = "aion.toml";
 const RUNTIME_MANIFEST: &str = include_str!("../../../aion-server/Cargo.toml");
 const RUNTIME_LOCK: &str = include_str!("../../../aion-server/Cargo.lock");
 mod audit;
+mod osv;
 mod smoke;
 pub(crate) use audit::audit;
 

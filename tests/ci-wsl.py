@@ -26,7 +26,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="aion-ci-", dir="/tmp") as tmp:
         for name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"):
             shutil.copyfile(root / name, Path(tmp) / name)
-        for name in ("crates", "templates", "tests", "schemas"):
+        for name in ("crates", "templates", "tests", "schemas", "tools"):
             shutil.copytree(root / name, Path(tmp) / name, symlinks=True, ignore=shutil.ignore_patterns("target","__pycache__"))
         shutil.copytree(root / "examples/shared-cart", Path(tmp) / "examples/shared-cart")
         subprocess.run(

@@ -33,7 +33,13 @@ aion test hello-api --target linux-x86_64 --json
 aion build hello-api --profile dev --target linux-x86_64 --json
 ```
 
-The [offline audit](docs/adr/0031-server-audit.md) checks the project lock, permissions and runtime dependency inventory. It reports declared licenses. Vulnerability scanning and release certification remain pending.
+The [offline audit](docs/adr/0031-server-audit.md) checks the project lock, permissions and runtime inventory. To [check for known vulnerabilities](docs/adr/0033-server-advisories.md), prepare a fresh local index with Python 3.11+ from the repository root. Use a new output path on each refresh.
+
+```sh
+curl -q -fsS --max-time 60 --max-filesize 33554432 https://storage.googleapis.com/osv-vulnerabilities/crates.io/all.zip -o target/osv.zip
+python3 -I -B tools/prepare_osv.py target/osv.zip target/osv.json
+aion audit hello-api --vulnerabilities target/osv.json --json
+```
 
 The [server test](docs/adr/0032-server-tests.md) compiles and runs a temporary binary on the configured loopback port. Keep the port available and ensure `/bin/kill` is present for the SIGTERM check. The test reports five checks and leaves the project output directory untouched.
 

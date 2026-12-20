@@ -28,9 +28,9 @@
   "type":"object","additionalProperties":false,
   "required":["schema_version","scope","target","verified","vulnerability_scan","root","lock_sha256","packages","capabilities","runtime"],
   "properties":{
-    "schema_version":{"const":"1.0"}, "scope":{"const":"server-audit"},
+    "schema_version":{"enum":["1.0","1.1"]}, "scope":{"const":"server-audit"},
     "target":{"const":"linux-x86_64"}, "verified":{"const":false},
-    "vulnerability_scan":{"const":"not_run"}, "root":{"$ref":"#/$defs/name"},
+    "vulnerability_scan":true, "root":{"$ref":"#/$defs/name"},
     "lock_sha256":{"$ref":"#/$defs/hash"},
     "packages":{"type":"array","minItems":1,"maxItems":2,"uniqueItems":true,"items":{"$ref":"#/$defs/package"}},
     "capabilities":{
@@ -55,5 +55,22 @@
         "crates":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"#/$defs/crate"}}
       }
     }
-  }
+  },
+  "if":{"properties":{"schema_version":{"const":"1.0"}}},
+  "then":{"properties":{"vulnerability_scan":{"const":"not_run"}}},
+  "else":{"properties":{"vulnerability_scan":{
+    "type":"object","additionalProperties":false,
+    "required":["source","archive_sha256","index_sha256","latest_modified","advisories","checked","findings"],
+    "properties":{
+      "source":{"const":"OSV/crates.io"},
+      "archive_sha256":{"$ref":"#/$defs/hash"},"index_sha256":{"$ref":"#/$defs/hash"},
+      "latest_modified":{"type":"integer","minimum":1},
+      "advisories":{"type":"integer","minimum":1},"checked":{"type":"integer","minimum":1},
+      "findings":{"type":"array","uniqueItems":true,"items":{
+        "type":"object","additionalProperties":false,"required":["name","version","id"],
+        "properties":{"name":{"$ref":"#/$defs/name"},"version":{"type":"string","minLength":1},
+          "id":{"type":"string","pattern":"^[A-Za-z0-9._-]{1,128}$"}}
+      }}
+    }
+  }}}
 }

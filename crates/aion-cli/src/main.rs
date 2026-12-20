@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli|server|cart-server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion audit [directory] [--dependencies] [--capabilities] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server|cart-server]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -287,23 +287,47 @@ fn main() -> ExitCode {
                 [dir, flags @ ..] if !dir.starts_with('-') => (*dir, flags),
                 _ => (".", rest),
             };
-            for (index, flag) in flags.iter().enumerate() {
-                if !matches!(*flag, "--dependencies" | "--capabilities" | "--json")
-                    || flags[..index].contains(flag)
-                {
+            let mut flags = flags.iter().copied();
+            let mut seen = std::collections::BTreeSet::new();
+            let mut index = None;
+            while let Some(flag) = flags.next() {
+                if !seen.insert(flag) {
                     return usage().emit(machine, true);
                 }
+                match flag {
+                    "--dependencies" | "--capabilities" | "--json" => (),
+                    "--vulnerabilities" => {
+                        let Some(file) = flags
+                            .next()
+                            .filter(|s| !s.is_empty() && !s.starts_with('-'))
+                        else {
+                            return usage().emit(machine, true);
+                        };
+                        index = Some(Path::new(file));
+                    }
+                    _ => return usage().emit(machine, true),
+                }
             }
-            return match project::server::audit(Path::new(dir)) {
+            return match project::server::audit(Path::new(dir), index) {
                 Ok(report) => {
+                    let findings = report["vulnerability_scan"]["findings"].as_array();
                     if machine {
                         println!("{report}");
+                    } else if let Some(items) = findings {
+                        eprintln!("OSV advisory matches: {}. Unverified.", items.len());
+                        for item in items {
+                            eprintln!("{} {} {}", item["name"], item["version"], item["id"]);
+                        }
                     } else {
                         eprintln!(
                             "Offline server checks passed. Vulnerability scan pending. Unverified."
                         );
                     }
-                    ExitCode::SUCCESS
+                    if findings.is_some_and(|items| !items.is_empty()) {
+                        ExitCode::FAILURE
+                    } else {
+                        ExitCode::SUCCESS
+                    }
                 }
                 Err(report) => report.emit(machine, true),
             };

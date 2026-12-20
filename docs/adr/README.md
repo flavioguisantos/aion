@@ -18,3 +18,4 @@
 - [0030 Local cart worker](0030-local-worker.md) — Experimental M4 subset
 - [0031 Offline server audit](0031-server-audit.md) — Experimental M4 subset
 - [0032 Local server tests](0032-server-tests.md) — Experimental M4 subset
+- [0033 OSV advisory matching](0033-server-advisories.md) — Experimental M4 subset

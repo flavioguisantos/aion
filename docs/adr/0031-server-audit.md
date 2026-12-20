@@ -2,6 +2,8 @@
 
 Status — E12 experimental, Linux x86_64 development projects
 
+This document covers the default 1.0 audit. [ADR-0033](0033-server-advisories.md) adds optional local advisory matching in report 1.1.
+
 ## Command
 
 Run `aion audit [DIR] --dependencies --capabilities --json` after reviewing and locking a server or cart-server project. DIR defaults to the current directory. Both checks always run, including when flags are omitted. The command only reads project inputs. It never starts Cargo or the server, contacts a registry, opens receipts or rewrites the lock.

@@ -43,7 +43,8 @@ As aprovações D01–D04 tratam da direção e da documentação. Registrar nov
 | E10 | Publicada · M4 · Codex · 2026-12-20 | dcd7ea3, CI aprovada. [Cotação HTTP](../docs/adr/0024-cart-contract.md) com pricing, 10 vetores, 41 testes Windows e 45 Ubuntu. Registro 18 |
 | E11 | Publicada · M4 · Codex · 2026-12-20 | c1d7e58, CI aprovada. [Worker de cotação](../docs/adr/0030-local-worker.md), 16 entregas e um recibo. Registro 19 |
 | E12 | Publicada · M4 · Codex · 2026-12-20 | 9349e58, CI aprovada. [Auditoria offline](../docs/adr/0031-server-audit.md), permissões, lock e 33 dependências externas. Registro 20 |
-| E13 | Validada localmente · M4 · Codex · 2026-12-20 | [Testes pela CLI](../docs/adr/0032-server-tests.md), cinco verificações por servidor, falha de saúde e liberação da porta. Registro 21 |
-| E14 | Próxima · M4 | Integrar consulta a vulnerabilidades conhecidas das dependências do servidor à auditoria |
+| E13 | Publicada · M4 · Codex · 2026-12-20 | 04a9ad8, CI aprovada. [Testes pela CLI](../docs/adr/0032-server-tests.md), cinco verificações por servidor. Registro 21 |
+| E14 | Validada localmente · M4 · Codex · 2026-12-20 | [Consulta OSV](../docs/adr/0033-server-advisories.md) e serde_json 1.0.157. Três avisos antes, zero depois em 33 dependências do servidor. Registro 22 |
+| E15 | Próxima · M4 | Gerar e validar SBOM das dependências do servidor conforme §9 |
 
 Para iniciar uma tarefa, registrar ID, responsável, data e arquivos em edição. Se houver sessão ativa no mesmo escopo, conciliar alterações antes de escrever. Ao encerrar ou pausar, registrar resultado, falhas, evidências e próxima ação. Não marcar marco completo com critérios pendentes.
