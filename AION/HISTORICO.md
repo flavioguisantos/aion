@@ -431,3 +431,9 @@ Confirmada a execução do GPT-6.3 Astra com esforço alto. Revisados o despacho
 Estados reais 1.0 a 1.3 mantiveram os bytes em `status` e migraram para 1.4 no cancelamento, com preservação do histórico, dos papéis e das evidências. Em doze disputas entre `cancel` e o início de um papel na mesma revisão, apenas um comando gravou em cada disputa. Os testes verificam a recusa de eventos posteriores, a última vaga do histórico e o diagnóstico terminal. ARM64, Docker e kind ficam para a CI remota.
 
 Os 13 comandos do README passaram até o estado `canceled` na revisão 9. O executor corrigiu uma chamada de `Set-Content` recusada pelo PowerShell e repetiu com `-LiteralPath` e `-Value`. As ligações dos ADRs passaram.
+
+`git diff --cached --check` passou. Push de 2a0b516 para origin/main confirmado por `git ls-remote`. A [CI da E28](https://github.com/flavioguisantos/aion/actions/runs/50865638874) está em andamento.
+
+## Registro 49 · 2026-12-21 · Codex · Fechamento E28
+
+[CI de 2a0b516](https://github.com/flavioguisantos/aion/actions/runs/50865638874) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. O cancelamento encerra as gravações do fluxo local e conserva o histórico para leitura. Processos e agentes seguem sob controle do operador. M5 parcial. Próxima ação, delimitar o registro local de referências às entregas e aos artefatos de cada papel conforme §27.2.

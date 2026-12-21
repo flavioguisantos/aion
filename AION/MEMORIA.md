@@ -1,12 +1,10 @@
 # Memória operacional da AION
 
-**Revisão 94 · 2026-12-21 · M5 parcial, E28 validada localmente · [Registro 48](HISTORICO.md)**
+**Revisão 96 · 2026-12-21 · M5 parcial, E28 publicada · [Registro 49](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
 ## Ponto de retomada
-
-- **E28 validada localmente** — [Cancelamento manual](../docs/adr/0039-workflow-cancel.md) com migração para 1.4 verificada em estados reais 1.0 a 1.3. GPT-6.3 Astra com esforço alto. 73 testes Rust no Windows e 76 no Ubuntu. Publicação e CI pendentes.
 
 - Entregue na documentação — plano em 34 módulos, pesquisa organizada em nove notas e matriz inicial com 50 referências. [Índice](README.md).
 - Aprovado — pesquisa comparativa antes da gramática v0 e orquestrador opcional com nove papéis selecionados por tarefa no M5. [Decisões e tarefas](CONTROLE.md).
@@ -38,7 +36,8 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E24 publicada em 3bbbe87 · M5 parcial** — [Estado e transições manuais do fluxo local](../docs/adr/0035-workflow-state.md) implementados pelo GPT-6.3 Astra com esforço alto. 58 testes Rust no Windows, 61 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50807908972).
 - **E25 publicada em 078febd · M5 parcial** — [Referências de evidência nos gates](../docs/adr/0036-workflow-evidence.md) implementadas pelo GPT-6.3 Astra com esforço alto. Migração validada com estado real da E24. 62 testes Rust no Windows, 65 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50810013865).
 - **E26 publicada em d5589f9 · M5 parcial** — [Reabertura manual](../docs/adr/0037-workflow-retry.md) com até três tentativas por papel. Migração para 1.2 validada com estados reais 1.0 e 1.1. GPT-6.3 Astra com esforço alto. 66 testes Rust no Windows, 69 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50860802895).
-- **E27 publicada em dea3fb1 · M5 parcial** — [Pausa e retomada manual](../docs/adr/0038-workflow-pause.md) com migração para 1.3 verificada em estados reais 1.0, 1.1 e 1.2. GPT-6.3 Astra com esforço alto. 70 testes Rust no Windows, 73 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50862602476). Próxima ação, delimitar o cancelamento manual do fluxo inteiro.
+- **E27 publicada em dea3fb1 · M5 parcial** — [Pausa e retomada manual](../docs/adr/0038-workflow-pause.md) com migração para 1.3 verificada em estados reais 1.0, 1.1 e 1.2. GPT-6.3 Astra com esforço alto. 70 testes Rust no Windows, 73 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50862602476).
+- **E28 publicada em 2a0b516 · M5 parcial** — [Cancelamento manual](../docs/adr/0039-workflow-cancel.md) com migração para 1.4 verificada em estados reais 1.0 a 1.3. GPT-6.3 Astra com esforço alto. 73 testes Rust no Windows, 76 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50865638874). Próxima ação, delimitar o registro local de referências às entregas e aos artefatos de cada papel.
 
 ## Regra permanente D13 — seleção automática por tarefa
 
