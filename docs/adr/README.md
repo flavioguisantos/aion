@@ -25,3 +25,4 @@
 - [0034 Deterministic workflow planning](0034-workflow-plan.md) — Experimental M5 subset
 - [0035 Local workflow state](0035-workflow-state.md) — Experimental M5 subset
 - [0036 Workflow gate evidence references](0036-workflow-evidence.md) — Experimental M5 subset
+- [0037 Manual retries for failed workflow roles](0037-workflow-retry.md) — Experimental M5 subset

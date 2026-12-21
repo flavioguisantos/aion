@@ -2,6 +2,8 @@
 
 Status — Accepted for experimental manual tracking (E25)
 
+[ADR-0037](0037-workflow-retry.md) extends this contract with manual retries and describes the current state format and upgrade path.
+
 ## Decision
 
 To mark a role `passed`, the operator reviews each item in the role's `gates` array and supplies one evidence ID per item.

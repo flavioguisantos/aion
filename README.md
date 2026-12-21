@@ -40,6 +40,17 @@ aion workflow status my-workflow
 
 Mark a role `passed` after reviewing its gates. Supply one evidence ID for each item in the role's `gates` array, numbered from 1. In the example, the analyst records references for reviewing the acceptance criteria and resolving critical questions. The CLI stores the IDs and checks their coverage. The operator reviews the underlying evidence. [Gate evidence contract](docs/adr/0036-workflow-evidence.md)
 
+If a role fails, review the failure and use `retry` to record another attempt. Continuing the example above, the architect fails the first review and passes the second.
+
+```sh
+aion workflow transition my-workflow architect running --revision 2
+aion workflow transition my-workflow architect failed --revision 3
+aion workflow retry my-workflow architect --revision 4
+aion workflow transition my-workflow architect passed --revision 5 --evidence 1=design-review
+```
+
+Each role gets three attempts including its first start. Check `roles[].attempts` in `status` for the count. Resume a `blocked` role with `transition` to `running` on the same attempt. All commands track manual decisions and leave execution to the operator. [Retry contract and older workflows](docs/adr/0037-workflow-retry.md)
+
 ### Read-only MCP server
 
 Configure a local MCP client to launch the built `aion` executable with arguments `["mcp", "serve", "--transport", "stdio"]`. It answers from the binary without opening a project. Use `language.spec` or `target.list` with empty arguments, then call `target.inspect` with an ID from the list, for example `{"target":"linux-arm64"}`.

@@ -385,3 +385,15 @@ O binário E25 retornou os mesmos bytes do estado gerado pela E24 em `status`, r
 ## Registro 43 · 2026-12-21 · Codex · Fechamento E25
 
 [CI de 078febd](https://github.com/flavioguisantos/aion/actions/runs/50810013865) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. Cada nova aprovação registra referências por gate. O operador segue responsável pela revisão do conteúdo. M5 parcial. Próxima ação, delimitar a reabertura manual de papéis após falha com limite de tentativas e histórico conforme §27.2.
+
+## Registro 44 · 2026-12-21 · Codex · E26
+
+Conferidos memória 81, controle, §§0/15/27, D13 e ADRs 0035–0036. Aberta a E26 e delegada ao GPT-6.3 Astra com esforço alto (`high`) para definir a reabertura manual, limitar tentativas por papel e validar o replay de estados existentes. O recorte usa o comando local e a revisão esperada do operador.
+
+Definido `workflow retry` para reabrir um papel `failed` com até três tentativas totais por papel. Retomar de `blocked` continua a tentativa atual. O estado 1.2 reconstrói os contadores pelo histórico. Preparados estados reais 1.0 e 1.1 para validar a leitura e a migração. A sandbox retornou falha de DNS no Git e E_ACCESSDENIED no WSL. As chamadas autorizadas confirmaram 15539ea em origin/main e o acesso ao usuário isolado `aionci`. A consulta por SHA completo ao conector não retornou a execução de fechamento da E25.
+
+A API pública confirmou a [CI do fechamento da E25](https://github.com/flavioguisantos/aion/actions/runs/50810862199). Confirmada a execução do GPT-6.3 Astra com esforço alto. Revisados `main.rs`, `workflow/state.rs`, os testes CLI, o README, as ADRs 0035–0037 e §27.2. Passaram 17 testes focados e o exemplo do README com duas tentativas do arquiteto.
+
+O executável E26 preservou os bytes em `status` para os estados reais 1.0 e 1.1. A primeira escrita atualizou cada estado para 1.2, preservou o histórico e contabilizou corretamente as tentativas anteriores. Foram validados a recusa da quarta tentativa, a continuidade após `blocked`, os gates, as revisões e o replay de histórias inconsistentes.
+
+`tests/ci-wsl.py` no Ubuntu isolado e `tests/ci.ps1` com Python 3.13 no Windows passaram formatação, Clippy, contratos e respectivamente 69 e 66 testes Rust. As tentativas Windows precisaram do Rust local e do cache Cargo offline após falhas de PATH e DNS. O teste MCP precisou de execução autorizada porque a sandbox negou a criação de hard link. O cache incremental usou cópias. ARM64, Docker e kind ficam para a CI remota.

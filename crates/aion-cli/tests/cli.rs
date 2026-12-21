@@ -177,7 +177,7 @@ impl Project {
         let out = self.run(&[&["workflow"][..], args].concat(), status);
         assert!(out.stderr.is_empty());
         let v: Value = serde_json::from_slice(&out.stdout).unwrap();
-        assert_eq!(v["schema_version"], "1.1");
+        assert_eq!(v["schema_version"], "1.2");
         assert_eq!(v["scope"], "workflow.state");
         if status == 0 {
             assert_eq!(out.stdout, fs::read(path).unwrap());
@@ -206,6 +206,14 @@ impl Project {
             }
         }
         self.workflow(&args, status, code)
+    }
+
+    fn retry(&self, role: &str, revision: usize, status: i32, code: &str) -> Value {
+        self.workflow(
+            &["retry", "run", role, "--revision", &revision.to_string()],
+            status,
+            code,
+        )
     }
 }
 
@@ -454,22 +462,33 @@ fn workflow_rejects_inconsistent_evidence_and_cutoffs_during_replay() {
     }
 }
 
+fn legacy_workflow(mut snapshot: Value, version: &str) -> Value {
+    snapshot["schema_version"] = serde_json::json!(version);
+    snapshot
+        .as_object_mut()
+        .unwrap()
+        .remove("max_attempts_per_role");
+    for role in snapshot["roles"].as_array_mut().unwrap() {
+        role.as_object_mut().unwrap().remove("attempts");
+    }
+    if version == "1.0" {
+        snapshot
+            .as_object_mut()
+            .unwrap()
+            .remove("evidence_required_from_revision");
+        for event in snapshot["history"].as_array_mut().unwrap() {
+            event.as_object_mut().unwrap().remove("evidence");
+        }
+    }
+    snapshot
+}
+
 #[test]
 fn workflow_upgrades_legacy_snapshots_only_on_successful_mutation() {
-    use serde_json::json;
     let p = Project::new();
     p.workflow(&["init", "run"], 0, "");
     p.transition("analyst", "running", 0, 0, "");
-    let mut legacy = p.transition("analyst", "passed", 1, 0, "");
-    legacy["schema_version"] = json!("1.0");
-    legacy
-        .as_object_mut()
-        .unwrap()
-        .remove("evidence_required_from_revision");
-    legacy["history"][1]
-        .as_object_mut()
-        .unwrap()
-        .remove("evidence");
+    let legacy = legacy_workflow(p.transition("analyst", "passed", 1, 0, ""), "1.0");
     let path = p.0.join("run/workflow.json");
     let store_legacy = |snapshot: &Value| {
         let bytes = format!("{snapshot}\n").into_bytes();
@@ -480,20 +499,15 @@ fn workflow_upgrades_legacy_snapshots_only_on_successful_mutation() {
     store_legacy(&legacy);
     p.transition("architect", "running", 1, 1, "E-WORKFLOW-REVISION");
     p.transition("developer", "running", 2, 1, "E-WORKFLOW-TRANSITION");
-    let mut running = p.transition("architect", "running", 2, 0, "");
+    let running = p.transition("architect", "running", 2, 0, "");
     assert_eq!(running["evidence_required_from_revision"], 3);
     assert_eq!(running["history"][1], legacy["history"][1]);
     let passed = p.transition("architect", "passed", 3, 0, "");
     assert_eq!(passed["evidence_required_from_revision"], 3);
     assert_eq!(p.workflow(&["status", "run"], 0, ""), passed);
 
-    // Also exercise the first 1.1 write at a pass boundary.
-    running["schema_version"] = json!("1.0");
-    running
-        .as_object_mut()
-        .unwrap()
-        .remove("evidence_required_from_revision");
-    store_legacy(&running);
+    // Also exercise the first upgrade at a pass boundary.
+    store_legacy(&legacy_workflow(running, "1.0"));
     p.workflow(
         &[
             "transition",
@@ -513,10 +527,21 @@ fn workflow_upgrades_legacy_snapshots_only_on_successful_mutation() {
 }
 
 #[test]
-fn workflow_skips_optional_roles_and_preserves_terminal_failure() {
+fn workflow_requires_explicit_retry_and_keeps_dependencies_and_gates() {
     let p = Project::new();
     let init = p.workflow(&["init", "run"], 0, "");
     assert_eq!(init["roles"][2]["state"], "skipped");
+    assert_eq!(init["max_attempts_per_role"], 3);
+    assert!(
+        init["roles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["attempts"] == 0)
+    );
+    for role in ["analyst", "ux_designer"] {
+        p.retry(role, 0, 1, "E-WORKFLOW-TRANSITION");
+    }
     p.workflow(
         &[
             "transition",
@@ -545,6 +570,139 @@ fn workflow_skips_optional_roles_and_preserves_terminal_failure() {
             "E-WORKFLOW-TRANSITION",
         );
     }
+    p.retry("developer", 5, 1, "E-WORKFLOW-REVISION");
+    p.retry("architect", 6, 1, "E-WORKFLOW-TRANSITION");
+    let failed = p.workflow(&["status", "run"], 0, "");
+    let retried = p.retry("developer", 6, 0, "");
+    assert_eq!(retried["roles"][4]["attempts"], 2);
+    assert_eq!(
+        &retried["history"].as_array().unwrap()[..6],
+        failed["history"].as_array().unwrap()
+    );
+    assert_eq!(
+        retried["history"][6],
+        serde_json::json!({
+            "role": "developer", "revision": 7, "from": "failed", "to": "running"
+        })
+    );
+    p.retry("developer", 7, 1, "E-WORKFLOW-TRANSITION");
+    p.transition("qa", "running", 7, 1, "E-WORKFLOW-TRANSITION");
+    p.workflow(
+        &[
+            "transition",
+            "run",
+            "developer",
+            "passed",
+            "--revision",
+            "7",
+        ],
+        2,
+        "E-USAGE-001",
+    );
+    let passed = p.transition("developer", "passed", 7, 0, "");
+    assert_eq!(passed["history"][7]["evidence"][0]["reference"], "report");
+    p.transition("qa", "running", 8, 0, "");
+    p.transition("qa", "failed", 9, 0, "");
+    let status = p.retry("qa", 10, 0, "");
+    assert_eq!(status["roles"][7]["attempts"], 2);
+    assert_eq!(status["roles"][4]["attempts"], 2);
+}
+
+#[test]
+fn workflow_limits_attempts_without_charging_for_resumes() {
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    for i in 0..3 {
+        let revision = 4 * i + 1;
+        p.transition("analyst", "blocked", revision, 0, "");
+        p.retry("analyst", revision + 1, 1, "E-WORKFLOW-TRANSITION");
+        let resumed = p.transition("analyst", "running", revision + 1, 0, "");
+        assert_eq!(resumed["roles"][0]["attempts"], i + 1);
+        p.transition("analyst", "failed", revision + 2, 0, "");
+        if i < 2 {
+            p.retry("analyst", revision + 3, 0, "");
+        }
+    }
+    let stage = p.0.join("run/workflow.tmp");
+    fs::write(&stage, "untouched").unwrap();
+    p.retry("analyst", 12, 1, "E-WORKFLOW-ATTEMPTS");
+    p.transition("analyst", "running", 12, 1, "E-WORKFLOW-TRANSITION");
+    p.transition("architect", "running", 12, 1, "E-WORKFLOW-TRANSITION");
+    assert_eq!(fs::read_to_string(stage).unwrap(), "untouched");
+    let status = p.workflow(&["status", "run"], 0, "");
+    assert_eq!(status["roles"][0]["state"], "failed");
+    assert_eq!(status["roles"][0]["attempts"], 3);
+}
+
+#[test]
+fn workflow_retries_failed_legacy_roles_and_preserves_the_evidence_boundary() {
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    p.transition("analyst", "passed", 1, 0, "");
+    p.transition("architect", "running", 2, 0, "");
+    let failed = p.transition("architect", "failed", 3, 0, "");
+    let path = p.0.join("run/workflow.json");
+    for (version, cutoff) in [("1.0", 5), ("1.1", 1)] {
+        let legacy = legacy_workflow(failed.clone(), version);
+        let bytes = format!("{legacy}\n").into_bytes();
+        fs::write(&path, &bytes).unwrap();
+        assert_eq!(p.run(&["workflow", "status", "run"], 0).stdout, bytes);
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        p.retry("architect", 3, 1, "E-WORKFLOW-REVISION");
+        p.retry("analyst", 4, 1, "E-WORKFLOW-TRANSITION");
+        let upgraded = p.retry("architect", 4, 0, "");
+        assert_eq!(upgraded["evidence_required_from_revision"], cutoff);
+        assert_eq!(
+            &upgraded["history"].as_array().unwrap()[..4],
+            legacy["history"].as_array().unwrap()
+        );
+        assert_eq!(upgraded["roles"][0]["attempts"], 1);
+        assert_eq!(upgraded["roles"][1]["attempts"], 2);
+        let passed = p.transition("architect", "passed", 5, 0, "");
+        assert_eq!(passed["history"][5]["evidence"][0]["reference"], "report");
+        assert_eq!(p.workflow(&["status", "run"], 0, ""), passed);
+    }
+}
+
+#[test]
+fn workflow_rejects_inconsistent_or_excess_retries_on_replay() {
+    use serde_json::json;
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    p.transition("analyst", "failed", 1, 0, "");
+    p.retry("analyst", 2, 0, "");
+    p.transition("analyst", "failed", 3, 0, "");
+    p.retry("analyst", 4, 0, "");
+    let failed = p.transition("analyst", "failed", 5, 0, "");
+    let reject = |bad: Value| {
+        fs::write(p.0.join("run/workflow.json"), format!("{bad}\n")).unwrap();
+        p.workflow(&["status", "run"], 1, "E-WORKFLOW-STATE");
+        p.retry("analyst", 6, 1, "E-WORKFLOW-STATE");
+    };
+    for version in ["1.0", "1.1"] {
+        reject(legacy_workflow(failed.clone(), version));
+    }
+    for (field, value) in [
+        ("/roles/0/attempts", json!(2)),
+        ("/max_attempts_per_role", json!(4)),
+        ("/history/2/from", json!("blocked")),
+        ("/evidence_required_from_revision", json!(4)),
+    ] {
+        let mut bad = failed.clone();
+        *bad.pointer_mut(field).unwrap() = value;
+        reject(bad);
+    }
+    let mut bad = failed;
+    bad["revision"] = json!(7);
+    bad["roles"][0]["attempts"] = json!(4);
+    bad["roles"][0]["state"] = json!("running");
+    bad["history"].as_array_mut().unwrap().push(json!({
+        "role": "analyst", "revision": 7, "from": "failed", "to": "running"
+    }));
+    reject(bad);
 }
 
 #[test]
@@ -566,6 +724,18 @@ fn workflow_rejects_bad_arguments_and_existing_destinations() {
         ],
         &["transition", "run", "analyst", "pending", "--revision", "0"],
         &["transition", "run", "analyst", "running"],
+        &["retry", "run", "analyst"],
+        &["retry", "run", "private-input", "--revision", "0"],
+        &["retry", "run", "analyst", "--revision", "00"],
+        &[
+            "retry",
+            "run",
+            "analyst",
+            "--revision",
+            "0",
+            "--evidence",
+            "1=report",
+        ],
     ] {
         p.workflow(args, 2, "E-USAGE-001");
     }
@@ -639,6 +809,7 @@ fn workflow_honors_the_history_limit() {
         full["roles"][0]["state"] = json!(to);
     }
     full["revision"] = json!(256);
+    full["roles"][0]["attempts"] = json!(1);
     fs::write(p.0.join("run/workflow.json"), format!("{full}\n")).unwrap();
     p.workflow(&["status", "run"], 0, "");
     p.workflow(

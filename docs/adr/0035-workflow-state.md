@@ -2,7 +2,7 @@
 
 Status — Accepted for experimental manual tracking (E24)
 
-[ADR-0036](0036-workflow-evidence.md) applies to current commands. This record describes the original version 1.0 state and transition contract.
+This record describes the original version 1.0 state and transition contract. Current commands also follow [ADR-0036 for evidence](0036-workflow-evidence.md) and [ADR-0037 for retries](0037-workflow-retry.md).
 
 ## Decision
 
