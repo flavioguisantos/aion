@@ -177,7 +177,7 @@ impl Project {
         let out = self.run(&[&["workflow"][..], args].concat(), status);
         assert!(out.stderr.is_empty());
         let v: Value = serde_json::from_slice(&out.stdout).unwrap();
-        assert_eq!(v["schema_version"], "1.3");
+        assert_eq!(v["schema_version"], "1.4");
         assert_eq!(v["scope"], "workflow.state");
         if status == 0 {
             assert_eq!(out.stdout, fs::read(path).unwrap());
@@ -472,6 +472,9 @@ fn workflow_rejects_inconsistent_evidence_and_cutoffs_during_replay() {
 
 fn legacy_workflow(mut snapshot: Value, version: &str) -> Value {
     snapshot["schema_version"] = serde_json::json!(version);
+    if version == "1.3" {
+        return snapshot;
+    }
     snapshot.as_object_mut().unwrap().remove("workflow_state");
     if version == "1.2" {
         return snapshot;
@@ -824,7 +827,7 @@ fn workflow_replay_rejects_invalid_controls_and_role_changes_during_pause() {
     for (field, value) in [
         ("/workflow_state", json!("paused")),
         ("/history/0/control", json!("resume")),
-        ("/history/0/control", json!("cancel")),
+        ("/history/0/control", json!("unknown")),
         ("/history/1/control", json!("pause")),
         ("/history/1/revision", json!(3)),
         ("/evidence_required_from_revision", json!(2)),
@@ -845,6 +848,140 @@ fn workflow_replay_rejects_invalid_controls_and_role_changes_during_pause() {
 }
 
 #[test]
+fn workflow_cancel_preserves_the_record_and_refuses_all_later_changes() {
+    use serde_json::json;
+    for pause in [false, true] {
+        let p = Project::new();
+        p.workflow(&["init", "run", "--ui", "--database"], 0, "");
+        p.transition("analyst", "running", 0, 0, "");
+        p.transition("analyst", "passed", 1, 0, "");
+        p.transition("architect", "running", 2, 0, "");
+        p.transition("architect", "passed", 3, 0, "");
+        p.transition("ux_designer", "running", 4, 0, "");
+        p.transition("ux_designer", "failed", 5, 0, "");
+        p.retry("ux_designer", 6, 0, "");
+        p.transition("ux_designer", "failed", 7, 0, "");
+        let active = p.transition("database_specialist", "running", 8, 0, "");
+        let (mut expected, revision) = if pause {
+            (p.control("pause", 9, 0, ""), 10)
+        } else {
+            (active, 9)
+        };
+        let stage = p.0.join("run/workflow.tmp");
+        fs::write(&stage, b"partial").unwrap();
+        p.control("cancel", revision - 1, 1, "E-WORKFLOW-REVISION");
+        assert_eq!(fs::read(&stage).unwrap(), b"partial");
+        let canceled = p.control("cancel", revision, 0, "");
+        assert!(!stage.exists());
+        let last = revision + 1;
+        expected["workflow_state"] = json!("canceled");
+        expected["revision"] = json!(last);
+        expected["history"].as_array_mut().unwrap().push(json!({
+            "revision": last, "control": "cancel"
+        }));
+        assert_eq!(canceled, expected);
+
+        fs::write(&stage, b"partial").unwrap();
+        p.control("cancel", revision, 1, "E-WORKFLOW-REVISION");
+        for command in ["pause", "resume", "cancel"] {
+            p.control(command, last, 1, "E-WORKFLOW-CANCELED");
+        }
+        p.transition(
+            "database_specialist",
+            "passed",
+            last,
+            1,
+            "E-WORKFLOW-CANCELED",
+        );
+        p.retry("ux_designer", last, 1, "E-WORKFLOW-CANCELED");
+        assert_eq!(p.workflow(&["status", "run"], 0, ""), expected);
+        assert_eq!(fs::read(&stage).unwrap(), b"partial");
+    }
+}
+
+#[test]
+fn workflow_cancel_upgrades_all_legacy_versions_on_commit() {
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    p.transition("analyst", "passed", 1, 0, "");
+    p.transition("architect", "running", 2, 0, "");
+    let failed = p.transition("architect", "failed", 3, 0, "");
+    let retried = p.retry("architect", 4, 0, "");
+    p.control("pause", 5, 0, "");
+    p.control("resume", 6, 0, "");
+    let paused = p.control("pause", 7, 0, "");
+    let path = p.0.join("run/workflow.json");
+    for (version, state, cutoff) in [
+        ("1.0", &failed, 5),
+        ("1.1", &failed, 1),
+        ("1.2", &retried, 1),
+        ("1.3", &paused, 1),
+    ] {
+        let legacy = legacy_workflow(state.clone(), version);
+        let revision = legacy["history"].as_array().unwrap().len();
+        let bytes = format!("{legacy}\n").into_bytes();
+        fs::write(&path, &bytes).unwrap();
+        assert_eq!(p.run(&["workflow", "status", "run"], 0).stdout, bytes);
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        p.control("cancel", revision - 1, 1, "E-WORKFLOW-REVISION");
+        let canceled = p.control("cancel", revision, 0, "");
+        assert_eq!(canceled["workflow_state"], "canceled");
+        assert_eq!(canceled["evidence_required_from_revision"], cutoff);
+        assert_eq!(canceled["roles"], state["roles"]);
+        assert_eq!(
+            &canceled["history"].as_array().unwrap()[..revision],
+            legacy["history"].as_array().unwrap()
+        );
+        assert_eq!(p.workflow(&["status", "run"], 0, ""), canceled);
+    }
+}
+
+#[test]
+fn workflow_replay_rejects_invalid_cancellation_and_events_after_cancel() {
+    use serde_json::json;
+    let p = Project::new();
+    let init = p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    p.transition("analyst", "failed", 1, 0, "");
+    p.retry("analyst", 2, 0, "");
+    p.control("pause", 3, 0, "");
+    p.control("resume", 4, 0, "");
+    let canceled = p.control("cancel", 5, 0, "");
+    let reject = |bad: Value| {
+        fs::write(p.0.join("run/workflow.json"), format!("{bad}\n")).unwrap();
+        p.workflow(&["status", "run"], 1, "E-WORKFLOW-STATE");
+        p.control("cancel", 6, 1, "E-WORKFLOW-STATE");
+    };
+    reject(legacy_workflow(canceled.clone(), "1.3"));
+    let mut invented = init;
+    invented["workflow_state"] = json!("canceled");
+    reject(invented);
+    let mut mixed = canceled.clone();
+    mixed["history"][5]["role"] = json!("analyst");
+    reject(mixed);
+    let mut wrong = canceled.clone();
+    wrong["workflow_state"] = json!("active");
+    reject(wrong);
+    // Move cancellation before a start, retry, pause or resume. Keep revisions canonical.
+    for index in [0, 2, 3, 4] {
+        let mut bad = canceled.clone();
+        let events = bad["history"].as_array_mut().unwrap();
+        events[index..].rotate_right(1);
+        for (i, event) in events.iter_mut().enumerate() {
+            event["revision"] = json!(i + 1);
+        }
+        reject(bad);
+    }
+    let mut repeated = canceled;
+    repeated["revision"] = json!(7);
+    repeated["history"].as_array_mut().unwrap().push(json!({
+        "control": "cancel", "revision": 7
+    }));
+    reject(repeated);
+}
+
+#[test]
 fn workflow_rejects_bad_arguments_and_existing_destinations() {
     let p = Project::new();
     for args in [
@@ -857,6 +994,10 @@ fn workflow_rejects_bad_arguments_and_existing_destinations() {
         &["pause", "run", "--revision", "00"],
         &["resume", "run", "private-input", "--revision", "0"],
         &["resume", "run", "--revision", "0", "--evidence", "1=report"],
+        &["cancel", "run"],
+        &["cancel", "run", "--revision", "00"],
+        &["cancel", "run", "analyst", "--revision", "0"],
+        &["cancel", "run", "--revision", "0", "--evidence", "1=report"],
         &[
             "transition",
             "run",
@@ -970,7 +1111,7 @@ fn workflow_honors_the_history_limit() {
 }
 
 #[test]
-fn workflow_pause_reserves_space_for_resume() {
+fn workflow_pause_reserves_space_for_resume_or_cancel() {
     use serde_json::json;
     let p = Project::new();
     let path = p.0.join("run/workflow.json");
@@ -988,6 +1129,21 @@ fn workflow_pause_reserves_space_for_resume() {
     let full = p.control("resume", 255, 0, "");
     assert_eq!(p.workflow(&["status", "run"], 0, ""), full);
     p.control("pause", 256, 1, "E-WORKFLOW-LIMIT");
+    p.control("cancel", 256, 1, "E-WORKFLOW-LIMIT");
+
+    for pause in [false, true] {
+        fs::write(&path, &bytes).unwrap();
+        if pause {
+            p.control("pause", 254, 0, "");
+        } else {
+            p.transition("analyst", "running", 254, 0, "");
+        }
+        let canceled = p.control("cancel", 255, 0, "");
+        assert_eq!(canceled["revision"], 256);
+        assert_eq!(canceled["workflow_state"], "canceled");
+        assert_eq!(p.workflow(&["status", "run"], 0, ""), canceled);
+        p.control("cancel", 256, 1, "E-WORKFLOW-CANCELED");
+    }
 
     fs::write(&path, &bytes).unwrap();
     let mut bad = p.transition("analyst", "running", 254, 0, "");
@@ -1017,6 +1173,7 @@ fn workflow_recovers_interrupted_writes_only_under_lock_and_after_validation() {
     let args = ["transition", "run", "analyst", "running", "--revision", "0"];
     p.workflow(&args, 1, "E-WORKFLOW-BUSY");
     p.control("pause", 0, 1, "E-WORKFLOW-BUSY");
+    p.control("cancel", 0, 1, "E-WORKFLOW-BUSY");
     assert_eq!(p.workflow(&["status", "run"], 0, ""), init);
     drop(lock);
     p.workflow(
@@ -1039,10 +1196,10 @@ fn workflow_allows_one_writer_per_revision() {
     p.workflow(&["init", "run"], 0, "");
     let children: Vec<_> = (0..6)
         .map(|index| {
-            let args = if index % 2 == 0 {
-                &["workflow", "pause", "run", "--revision", "0"][..]
-            } else {
-                &[
+            let args = match index % 3 {
+                0 => &["workflow", "pause", "run", "--revision", "0"][..],
+                1 => &["workflow", "cancel", "run", "--revision", "0"][..],
+                _ => &[
                     "workflow",
                     "transition",
                     "run",
@@ -1050,7 +1207,7 @@ fn workflow_allows_one_writer_per_revision() {
                     "running",
                     "--revision",
                     "0",
-                ]
+                ],
             };
             Command::new(env!("CARGO_BIN_EXE_aion"))
                 .current_dir(&p.0)

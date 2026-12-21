@@ -419,3 +419,15 @@ Passaram os 21 testes focados de workflow e os 13 comandos do README no Windows.
 ## Registro 47 · 2026-12-21 · Codex · Fechamento E27
 
 [CI de dea3fb1](https://github.com/flavioguisantos/aion/actions/runs/50862602476) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. A pausa bloqueia alterações de papéis no registro local até a retomada. Processos e agentes seguem sob controle do operador. M5 parcial. Próxima ação, delimitar o cancelamento manual do fluxo inteiro conforme §27.2.
+
+## Registro 48 · 2026-12-21 · Codex · E28
+
+Conferidos memória 91, controle, §§0/15/27, ADR-0038 e D13. E28 aberta e delegada ao GPT-6.3 Astra com esforço alto (`high`) para implementar o cancelamento manual do fluxo inteiro e validar a migração, a concorrência e o estado terminal no replay. O escopo cobre o registro local e preserva o histórico e os papéis.
+
+Definido `workflow cancel` para fluxos ativos ou pausados. O estado 1.4 registra o cancelamento como evento terminal na mesma sequência de revisões. Preparados estados reais 1.0 a 1.3, inclusive um fluxo pausado com evidências e retomada anterior. `git ls-remote` confirmou c54d768 em origin/main e a API pública confirmou a [CI de fechamento da E27](https://github.com/flavioguisantos/aion/actions/runs/50863442976).
+
+Confirmada a execução do GPT-6.3 Astra com esforço alto. Revisados o despacho da CLI, o replay, os testes, o README, as ADRs 0035–0039 e §27.2. Passaram 24 testes focados de workflow. `tests/ci.ps1` com Python 3.13 e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, contratos e respectivamente 73 e 76 testes Rust. A suíte Windows rodou com autorização para o hard link do teste MCP e o cache incremental usou cópias.
+
+Estados reais 1.0 a 1.3 mantiveram os bytes em `status` e migraram para 1.4 no cancelamento, com preservação do histórico, dos papéis e das evidências. Em doze disputas entre `cancel` e o início de um papel na mesma revisão, apenas um comando gravou em cada disputa. Os testes verificam a recusa de eventos posteriores, a última vaga do histórico e o diagnóstico terminal. ARM64, Docker e kind ficam para a CI remota.
+
+Os 13 comandos do README passaram até o estado `canceled` na revisão 9. O executor corrigiu uma chamada de `Set-Content` recusada pelo PowerShell e repetiu com `-LiteralPath` e `-Value`. As ligações dos ADRs passaram.

@@ -10,7 +10,15 @@ use std::{
 const MAX_HISTORY: usize = 256;
 const MAX_BYTES: usize = 65_536;
 const MAX_ATTEMPTS: u8 = 3;
-pub(crate) const SCHEMA: &str = "1.3";
+pub(crate) const SCHEMA: &str = "1.4";
+
+fn supports_controls(schema: &str) -> bool {
+    matches!(schema, "1.3" | SCHEMA)
+}
+
+fn supports_retries(schema: &str) -> bool {
+    schema == "1.2" || supports_controls(schema)
+}
 
 enum Error {
     Usage,
@@ -19,6 +27,7 @@ enum Error {
     Busy,
     Revision,
     Paused,
+    Canceled,
     Control,
     Transition,
     Attempts,
@@ -58,6 +67,12 @@ impl Error {
                 "E-WORKFLOW-PAUSED",
                 "Workflow is paused",
                 "Resume the workflow before changing any role.",
+            ),
+            Self::Canceled => (
+                1,
+                "E-WORKFLOW-CANCELED",
+                "Workflow is canceled",
+                "Read the history with workflow status. Start new work in a new directory.",
             ),
             Self::Control => (
                 1,
@@ -134,12 +149,20 @@ enum Change<'a> {
 enum Update<'a> {
     Pause,
     Resume,
+    Cancel,
     Role(&'a Role, Change<'a>, Vec<&'a str>),
+}
+
+#[derive(PartialEq)]
+enum WorkflowState {
+    Active,
+    Paused,
+    Canceled,
 }
 
 struct Workflow {
     plan: Plan,
-    paused: bool,
+    state: WorkflowState,
     history: Vec<Value>,
     attempts: [u8; ROLES.len()],
     // None only while reading an unmodified 1.0 snapshot.
@@ -158,7 +181,7 @@ impl Workflow {
         }
         Ok(Self {
             plan,
-            paused: false,
+            state: WorkflowState::Active,
             history: Vec::new(),
             attempts: [0; ROLES.len()],
             evidence_required_from_revision: Some(1),
@@ -179,10 +202,14 @@ impl Workflow {
         if let Some(start) = self.evidence_required_from_revision {
             snapshot["evidence_required_from_revision"] = json!(start);
         }
-        if schema == SCHEMA {
-            snapshot["workflow_state"] = json!(if self.paused { "paused" } else { "active" });
+        if supports_controls(schema) {
+            snapshot["workflow_state"] = json!(match self.state {
+                WorkflowState::Active => "active",
+                WorkflowState::Paused => "paused",
+                WorkflowState::Canceled => "canceled",
+            });
         }
-        if matches!(schema, "1.2" | SCHEMA) {
+        if supports_retries(schema) {
             snapshot["max_attempts_per_role"] = json!(MAX_ATTEMPTS);
             for (index, count) in self.attempts.iter().enumerate() {
                 snapshot["roles"][index]["attempts"] = json!(count);
@@ -192,23 +219,30 @@ impl Workflow {
     }
 
     fn apply(&mut self, update: Update<'_>) -> Result<(), Error> {
+        if self.state == WorkflowState::Canceled {
+            return Err(Error::Canceled);
+        }
         if self.history.len() >= MAX_HISTORY {
             return Err(Error::Limit);
         }
-        let paused = match update {
-            Update::Pause if !self.paused => true,
-            Update::Resume if self.paused => false,
+        let (control, next) = match update {
+            Update::Cancel => ("cancel", WorkflowState::Canceled),
+            Update::Pause if self.state == WorkflowState::Active => {
+                ("pause", WorkflowState::Paused)
+            }
+            Update::Resume if self.state == WorkflowState::Paused => {
+                ("resume", WorkflowState::Active)
+            }
             Update::Pause | Update::Resume => return Err(Error::Control),
-            Update::Role(..) if self.paused => return Err(Error::Paused),
+            Update::Role(..) if self.state == WorkflowState::Paused => return Err(Error::Paused),
             Update::Role(role, change, refs) => return self.apply_role(role, change, &refs),
         };
         let revision = self.history.len() + 1;
-        // Never commit a pause that leaves no room to resume.
-        if revision == MAX_HISTORY && paused {
+        // Reserve one event to resume or cancel a paused workflow.
+        if revision == MAX_HISTORY && next == WorkflowState::Paused {
             return Err(Error::Limit);
         }
-        self.paused = paused;
-        let control = if paused { "pause" } else { "resume" };
+        self.state = next;
         self.history
             .push(json!({"revision": revision, "control": control}));
         Ok(())
@@ -305,7 +339,7 @@ impl Workflow {
         let schema = raw["schema_version"].as_str().ok_or(Error::Invalid)?;
         state.evidence_required_from_revision = match schema {
             "1.0" => None,
-            "1.1" | "1.2" | SCHEMA => {
+            "1.1" | "1.2" | "1.3" | SCHEMA => {
                 let start = raw["evidence_required_from_revision"]
                     .as_u64()
                     .ok_or(Error::Invalid)?;
@@ -322,12 +356,13 @@ impl Workflow {
                 .evidence_required_from_revision
                 .is_some_and(|start| index + 1 >= start);
             if let Some(control) = event.get("control") {
-                if schema != SCHEMA || !after_upgrade {
+                if !supports_controls(schema) || !after_upgrade {
                     return Err(Error::Invalid);
                 }
                 let update = match control.as_str() {
                     Some("pause") => Update::Pause,
                     Some("resume") => Update::Resume,
+                    Some("cancel") if schema == SCHEMA => Update::Cancel,
                     _ => return Err(Error::Invalid),
                 };
                 state.apply(update).map_err(|_| Error::Invalid)?;
@@ -338,7 +373,7 @@ impl Workflow {
                 .find(|r| event["role"] == r.id)
                 .ok_or(Error::Invalid)?;
             let to = event["to"].as_str().ok_or(Error::Invalid)?;
-            let change = if matches!(schema, "1.2" | SCHEMA)
+            let change = if supports_retries(schema)
                 && after_upgrade
                 && event["from"] == "failed"
                 && to == "running"
@@ -452,6 +487,7 @@ fn execute(args: &[&str]) -> Result<Value, Error> {
         ("status", []) => None,
         ("pause", ["--revision", n]) => Some((Update::Pause, n)),
         ("resume", ["--revision", n]) => Some((Update::Resume, n)),
+        ("cancel", ["--revision", n]) => Some((Update::Cancel, n)),
         ("retry", [role, "--revision", n]) => {
             Some((Update::Role(find_role(role)?, Change::Retry, vec![]), n))
         }

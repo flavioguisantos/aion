@@ -27,3 +27,4 @@
 - [0036 Workflow gate evidence references](0036-workflow-evidence.md) — Experimental M5 subset
 - [0037 Manual retries for failed workflow roles](0037-workflow-retry.md) — Experimental M5 subset
 - [0038 Pausing and resuming a local workflow](0038-workflow-pause.md) — Experimental M5 subset
+- [0039 Canceling a local workflow](0039-workflow-cancel.md) — Experimental M5 subset

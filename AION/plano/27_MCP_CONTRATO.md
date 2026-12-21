@@ -27,6 +27,8 @@ A E26 acrescenta `aion workflow retry` para reabrir manualmente um papel após f
 
 A E27 acrescenta `aion workflow pause` e `aion workflow resume` para controlar o fluxo inteiro. A pausa persiste no histórico e suspende transições e novas tentativas dos papéis até a retomada. O estado e o contador de cada papel são preservados. [Contrato E27](../../docs/adr/0038-workflow-pause.md)
 
+A E28 acrescenta `aion workflow cancel` para encerrar manualmente um fluxo ativo ou pausado. O cancelamento fica registrado no histórico, preserva os papéis e encerra as gravações do fluxo. A consulta por `status` continua disponível. [Contrato E28](../../docs/adr/0039-workflow-cancel.md)
+
 Antes de executar, mapear requisitos, produtos, destinos, arquivos afetados e riscos aos papéis da seção 8. Registrar no fluxo os papéis selecionados e dispensados, motivos, dependências, entregas, permissões e orçamento. Reavaliar a seleção ao mudar o escopo. Enviar a cada agente apenas os artefatos necessários.
 
 - Acionar **Designer UX/UI** ao criar ou alterar telas, navegação, interações ou acessibilidade. Entregar os fluxos ao Desenvolvedor e os cenários ao QA.

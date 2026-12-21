@@ -2,6 +2,8 @@
 
 Status — Accepted for experimental manual tracking (E27)
 
+[ADR-0039](0039-workflow-cancel.md) adds cancellation from either active or paused workflows and describes the current state format and upgrade path.
+
 ## Decision
 
 A manual workflow starts `active`. The operator can pause all role changes with one command. This preserves the difference between a role already waiting on a blocker and one that was running when the operator paused the workflow.
@@ -11,7 +13,7 @@ A manual workflow starts `active`. The operator can pause all role changes with 
 | `aion workflow pause DIR --revision N` | `active` | `paused` |
 | `aion workflow resume DIR --revision N` | `paused` | `active` |
 
-Use the current revision from `aion workflow status DIR`. While paused, `status` remains available and `resume` is the only allowed change. Both controls preserve every role's state, dependencies, attempt count and gate evidence. A blocked role remains blocked after the workflow resumes. A failed role still requires an explicit [retry](0037-workflow-retry.md).
+Use the current revision from `aion workflow status DIR`. In E27, `status` remains available while paused and `resume` is the only allowed change. Both controls preserve every role's state, dependencies, attempt count and gate evidence. A blocked role remains blocked after the workflow resumes. A failed role still requires an explicit [retry](0037-workflow-retry.md).
 
 The commands affect only the local record. They grant no permissions, start or suspend no processes and make no agent calls. Cancellation is outside E27.
 

@@ -2,7 +2,7 @@
 
 Status — Accepted for experimental manual tracking (E24)
 
-This record describes the original version 1.0 state and transition contract. Current commands also follow [ADR-0036 for evidence](0036-workflow-evidence.md), [ADR-0037 for retries](0037-workflow-retry.md) and [ADR-0038 for pausing and resuming a workflow](0038-workflow-pause.md).
+This record describes the original version 1.0 state and transition contract. Current commands also follow [ADR-0036 for evidence](0036-workflow-evidence.md), [ADR-0037 for retries](0037-workflow-retry.md), [ADR-0038 for pausing and resuming a workflow](0038-workflow-pause.md) and [ADR-0039 for cancellation](0039-workflow-cancel.md).
 
 ## Decision
 

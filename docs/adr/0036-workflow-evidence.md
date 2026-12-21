@@ -2,7 +2,7 @@
 
 Status — Accepted for experimental manual tracking (E25)
 
-[ADR-0037](0037-workflow-retry.md) adds manual retries. [ADR-0038](0038-workflow-pause.md) describes workflow controls, the current state format and the upgrade path.
+[ADR-0037](0037-workflow-retry.md) adds manual retries. [ADR-0038](0038-workflow-pause.md) adds pause and resume. [ADR-0039](0039-workflow-cancel.md) describes cancellation, the current state format and the upgrade path.
 
 ## Decision
 

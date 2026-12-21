@@ -59,7 +59,16 @@ aion workflow status my-workflow
 aion workflow resume my-workflow --revision 7
 ```
 
-The workflow is now `active` at revision 8. Pausing and resuming preserve all role states, attempts and evidence. These commands track manual decisions and leave processes and agents untouched. [Pause contract and older workflows](docs/adr/0038-workflow-pause.md)
+The workflow is now `active` at revision 8. Pausing and resuming preserve all role states, attempts and evidence. [Pause and resume contract](docs/adr/0038-workflow-pause.md)
+
+To end tracking permanently, cancel the workflow at its current revision. You can also cancel directly while paused.
+
+```sh
+aion workflow cancel my-workflow --revision 8
+aion workflow status my-workflow
+```
+
+The example ends at revision 9 with `workflow_state` set to `canceled`. Only `status` remains available. It shows the complete history and the last recorded state of each role. These controls leave processes and agents untouched. Start new work in a new directory. [Cancellation and older workflows](docs/adr/0039-workflow-cancel.md)
 
 ### Read-only MCP server
 
