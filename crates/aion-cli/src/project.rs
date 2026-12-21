@@ -1,10 +1,8 @@
 //! Local workspace resolution. No registry, scripts, or code execution.
-mod inspect;
 pub(super) mod release;
 pub(super) mod server;
 use super::{LIMIT, Report, diagnostic};
 use aion_syntax::{check_with_dependencies, m1};
-pub(super) use inspect::snapshot;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -108,7 +106,22 @@ struct Package {
     record: Value,
 }
 
-const MANIFEST_LIMIT: u64 = 65_536;
+pub(crate) const MANIFEST_LIMIT: u64 = 65_536;
+
+/// Summarize declarations without resolving sources or dependencies.
+pub(crate) fn manifest_summary(raw: &str) -> Option<Value> {
+    let m = parse_manifest(raw, "aion.toml", None).ok()?;
+    let profile = match m.profile {
+        Profile::Core => "core",
+        Profile::Alloc => "alloc",
+        Profile::Std => "std",
+    };
+    Some(json!({
+        "schema_version":"1.0", "name":m.name, "version":"0.1.0", "edition":"v0",
+        "kind":m.kind, "profile":profile, "entry":m.entry, "targets":m.targets,
+        "dependencies":m.deps
+    }))
+}
 
 fn parse_manifest(raw: &str, file: &str, dependency: Option<&str>) -> Result<Manifest> {
     let bad = || invalid(file, "E-MANIFEST-001", "Invalid local package manifest");

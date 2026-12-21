@@ -95,6 +95,14 @@ To share one reviewed project's manifest summary on Windows or Linux, append `--
 
 The result includes `name: "cart"`, `entry: "src/main.aion"` and `dependencies: ["pricing"]`. These are declarations in `aion.toml`. The server reads only the manifest at startup, skips sources and dependency resolution, and rejects path arguments. Restart to refresh it. Use a stable local directory without links or mapped drives. [Workspace requirements](docs/adr/0006-mcp-boundary.md#workspace-snapshot) apply.
 
+To share the [workflow report](docs/adr/0041-workflow-report.md), review `aion workflow report my-workflow` first. The client will see the recorded evidence and artifact IDs. On Windows or Linux, launch `aion mcp serve --transport stdio --workflow "$PWD/my-workflow"` from the directory containing the example workflow and send this line.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"workflow.report","arguments":{}}}
+```
+
+The server reads `workflow.json` once at startup. The completed example returns revision 9 and `workflow_state: "canceled"` in `result.structuredContent`. Restart to see later changes. You can supply `--workspace` and `--workflow` once each in either order. Each flag requires an absolute directory and enables only its own tool. If either [snapshot](docs/adr/0006-mcp-boundary.md#workflow-snapshot) fails validation, the server exits before accepting requests.
+
 ### Local HTTP server
 
 The example uses x86_64. On [Linux ARM64](docs/adr/0027-linux-server-targets.md), add `--target linux-arm64` to the server creation command, use `linux-arm64` for tests, builds and output paths, and package with `--arch arm64`.

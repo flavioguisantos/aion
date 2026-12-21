@@ -765,6 +765,52 @@ fn workflow_report_reads_legacy_attempts_and_distinguishes_passes_without_eviden
 }
 
 #[test]
+#[cfg(any(target_os = "linux", windows))]
+fn mcp_workflow_report_matches_cli_without_upgrading_any_state_version() {
+    use std::{io::Write, process::Stdio};
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    let passed = p.transition("analyst", "passed", 1, 0, "");
+    let dir = p.0.join("run");
+    let path = dir.join("workflow.json");
+    fs::remove_file(dir.join("workflow.lock")).unwrap();
+    let request = serde_json::json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "workflow.report", "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+        }}
+    });
+    for version in ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5"] {
+        let snapshot = if version == "1.5" {
+            passed.clone()
+        } else {
+            legacy_workflow(passed.clone(), version)
+        };
+        let bytes = format!("{snapshot}\n");
+        fs::write(&path, &bytes).unwrap();
+        let expected = p.workflow_report();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_aion"))
+            .args(["mcp", "serve", "--transport", "stdio", "--workflow"])
+            .arg(&dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        writeln!(child.stdin.take().unwrap(), "{request}").unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success() && out.stderr.is_empty());
+        let reply: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(reply["result"]["structuredContent"], expected);
+        assert_eq!(reply["result"]["content"][0]["text"], expected.to_string());
+        assert_eq!(fs::read(&path).unwrap(), bytes.as_bytes());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    }
+}
+
+#[test]
 fn workflow_report_is_deterministic_and_reads_only_the_committed_canceled_snapshot() {
     let p = Project::new();
     p.workflow(&["init", "run"], 0, "");

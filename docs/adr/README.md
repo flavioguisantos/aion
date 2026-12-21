@@ -5,7 +5,7 @@
 - [0003 Memory](0003-memory.md) — Static subset and experimental Rust cleanup
 - [0004 Typed IR](0004-typed-ir.md) — Proposed
 - [0005 Capabilities](0005-capabilities.md) — Static subset experimental
-- [0006 MCP boundary](0006-mcp-boundary.md) — Proposed
+- [0006 MCP boundary](0006-mcp-boundary.md) — Experimental M5 subset
 - [0007 Package integrity](0007-package-integrity.md) — Local M3 subset implemented
 - [0008 Target descriptors](0008-target-descriptors.md) — Proposed
 - [0009 Native and WebAssembly](0009-native-and-webassembly.md) — Proposed

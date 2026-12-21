@@ -1,30 +1,43 @@
-//! Take one snapshot before accepting MCP requests. Never resolve a project,
-//! open sources, or turn any string from the manifest into a filesystem path.
-#[cfg(any(target_os = "linux", windows))]
-use super::MANIFEST_LIMIT;
-use super::{Profile, parse_manifest};
-use serde_json::{Value, json};
+//! Capture only the authorized projections before accepting MCP requests.
+//! The MCP session receives neither the roots nor the raw documents.
+use crate::{project, workflow::state};
+use serde_json::Value;
 #[cfg(any(target_os = "linux", windows))]
 use std::{fs::File, io::Read};
 
-const MANIFEST: &str = "aion.toml";
+#[derive(Default)]
+pub(super) struct Snapshots {
+    pub(super) project: Option<Value>,
+    pub(super) workflow: Option<Value>,
+}
 
-pub(crate) fn snapshot(root: &str) -> Option<Value> {
+impl Snapshots {
+    pub(super) fn load(
+        workspace: Option<&str>,
+        workflow: Option<&str>,
+    ) -> Result<Self, &'static str> {
+        let mut snapshots = Self::default();
+        if let Some(root) = workspace {
+            let error = "Cannot inspect workspace. Check the absolute directory and aion.toml";
+            let raw = read(root, "aion.toml", project::MANIFEST_LIMIT).ok_or(error)?;
+            snapshots.project =
+                Some(project::manifest_summary(&raw.replace("\r\n", "\n")).ok_or(error)?);
+        }
+        if let Some(root) = workflow {
+            let error = "Cannot inspect workflow. Check the absolute directory and workflow.json";
+            let raw = read(root, "workflow.json", state::MAX_BYTES as u64).ok_or(error)?;
+            // Replay compares the original bytes, including the single final LF.
+            snapshots.workflow = Some(state::report_from_bytes(raw.as_bytes()).ok_or(error)?);
+        }
+        Ok(snapshots)
+    }
+}
+
+fn read(root: &str, name: &'static str, limit: u64) -> Option<String> {
     if root.len() > 4096 || root.chars().any(char::is_control) {
         return None;
     }
-    let raw = read_manifest(root)?;
-    let m = parse_manifest(&raw, MANIFEST, None).ok()?;
-    let profile = match m.profile {
-        Profile::Core => "core",
-        Profile::Alloc => "alloc",
-        Profile::Std => "std",
-    };
-    Some(json!({
-        "schema_version":"1.0", "name":m.name, "version":"0.1.0", "edition":"v0",
-        "kind":m.kind, "profile":profile, "entry":m.entry, "targets":m.targets,
-        "dependencies":m.deps
-    }))
+    read_file(root, name, limit)
 }
 
 #[cfg(any(target_os = "linux", windows))]
@@ -37,15 +50,13 @@ fn components(path: &str) -> Option<Vec<&str>> {
 }
 
 #[cfg(any(target_os = "linux", windows))]
-fn read_pinned(file: &File) -> Option<String> {
+fn read_pinned(file: &File, limit: u64) -> Option<String> {
     let before = file.metadata().ok()?;
-    if !before.is_file() || !(1..=MANIFEST_LIMIT).contains(&before.len()) {
+    if !before.is_file() || !(1..=limit).contains(&before.len()) {
         return None;
     }
     let mut data = String::new();
-    file.take(MANIFEST_LIMIT + 1)
-        .read_to_string(&mut data)
-        .ok()?;
+    file.take(limit + 1).read_to_string(&mut data).ok()?;
     let after = file.metadata().ok()?;
     if before.len() != data.len() as u64
         || before.len() != after.len()
@@ -53,11 +64,11 @@ fn read_pinned(file: &File) -> Option<String> {
     {
         return None;
     }
-    Some(data.replace("\r\n", "\n"))
+    Some(data)
 }
 
 #[cfg(target_os = "linux")]
-fn read_manifest(root: &str) -> Option<String> {
+fn read_file(root: &str, name: &str, limit: u64) -> Option<String> {
     use libc::{O_DIRECTORY, O_NOFOLLOW, O_NONBLOCK, O_PATH};
     use std::os::{
         fd::AsRawFd,
@@ -79,7 +90,7 @@ fn read_manifest(root: &str) -> Option<String> {
     let pinned = File::options()
         .read(true)
         .custom_flags(O_PATH | O_NOFOLLOW)
-        .open(format!("{}/{MANIFEST}", fd_path(&dir)))
+        .open(format!("{}/{name}", fd_path(&dir)))
         .ok()?;
     let meta = pinned.metadata().ok()?;
     if !meta.is_file() || meta.nlink() != 1 || meta.dev() != dir.metadata().ok()?.dev() {
@@ -90,14 +101,14 @@ fn read_manifest(root: &str) -> Option<String> {
         .custom_flags(O_NONBLOCK)
         .open(fd_path(&pinned))
         .ok()?;
-    let data = read_pinned(&file)?;
+    let data = read_pinned(&file, limit)?;
     let after = file.metadata().ok()?;
     (after.nlink() == 1 && (meta.ctime(), meta.ctime_nsec()) == (after.ctime(), after.ctime_nsec()))
         .then_some(data)
 }
 
 #[cfg(windows)]
-fn read_manifest(root: &str) -> Option<String> {
+fn read_file(root: &str, name: &str, limit: u64) -> Option<String> {
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     use winapi_util::file::{information, typ};
     use windows_sys::Win32::Storage::FileSystem::*;
@@ -146,16 +157,16 @@ fn read_manifest(root: &str) -> Option<String> {
         .read(true)
         .share_mode(FILE_SHARE_READ)
         .custom_flags(flags)
-        .open(format!(r"{path}\{MANIFEST}"))
+        .open(format!(r"{path}\{name}"))
         .ok()?;
     if !ordinary(&file)? || information(&file).ok()?.number_of_links() != 1 {
         return None;
     }
-    let data = read_pinned(&file)?;
+    let data = read_pinned(&file, limit)?;
     (information(&file).ok()?.number_of_links() == 1).then_some(data)
 }
 
 #[cfg(not(any(target_os = "linux", windows)))]
-fn read_manifest(_: &str) -> Option<String> {
+fn read_file(_: &str, _: &str, _: u64) -> Option<String> {
     None
 }

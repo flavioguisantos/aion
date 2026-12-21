@@ -1,6 +1,6 @@
 # ADR-0041 — Read-only workflow report
 
-Status — Accepted for experimental manual tracking (E30)
+Status — Accepted for experimental manual tracking (E30–E31)
 
 ## Decision
 
@@ -10,7 +10,7 @@ Both commands use the same [snapshot validation and replay](0035-workflow-state.
 
 ## Report version 1.0
 
-The output has `scope` set to `workflow.report` and `schema_version` set to `1.0`. It includes `manual_only: true` and an empty `permissions` array. The [plan](0034-workflow-plan.md) and [state](0040-workflow-artifacts.md) keep their existing formats.
+The [output schema](../../schemas/workflow-report.schema.json) sets `scope` to `workflow.report` and `schema_version` to `1.0`. It includes `manual_only: true` and an empty `permissions` array. The [plan](0034-workflow-plan.md) and [state](0040-workflow-artifacts.md) keep their existing formats.
 
 - `state_schema_version` and `revision` identify the source format and committed revision.
 - `workflow_state` is `active`, `paused` or `canceled`. Pausing or canceling preserves the last recorded state of each role.
@@ -43,3 +43,7 @@ For example, the analyst in the [CLI walkthrough](../../README.md#plan-and-track
 The reader accepts state versions 1.0 through 1.5. Replay reconstructs attempts even before version 1.2 and supplies `active` before version 1.3. Passes recorded in version 1.0 keep their revision and have null evidence references, including after an upgrade. The [evidence cutoff](0036-workflow-evidence.md) still applies during validation. Versions before 1.5 have no artifact references.
 
 Diagnostics use the report scope and version and omit the roles. Invalid arguments return exit 2 with `E-USAGE-001` before storage access. An invalid snapshot or history returns exit 1 with `E-WORKFLOW-STATE`. Storage access errors return exit 3 with `E-WORKFLOW-IO`.
+
+## MCP access
+
+The [read-only adapter](0006-mcp-boundary.md#workflow-snapshot) exposes this same report only when launched with `--workflow ABSOLUTE_DIRECTORY`. It validates the captured bytes once before accepting requests and serves that revision until restart. An invalid workflow prevents MCP startup with exit 3 and a generic message. CLI diagnostics remain local.

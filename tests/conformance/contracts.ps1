@@ -81,10 +81,20 @@ try {
     $target = Get-Content -Raw "$PSScriptRoot/target.json"
     Assert-Contract target $target $true
     Assert-Contract target ($target.Replace('planned','certified')) $false
-    $descriptors = & $Python -I -B "$root/tests/mcp.py" $bin
-    if ($LASTEXITCODE -or $descriptors.Count -ne 3) { throw "MCP stdio tests failed" }
-    foreach ($descriptor in $descriptors) { Assert-Contract target $descriptor $true }
-    Write-Output 'MCP stdio and three experimental target descriptors passed'
+    $mcp = & $Python -I -B "$root/tests/mcp.py" $bin
+    $expected = if ($IsWindows -or $IsLinux) { 4 } else { 3 }
+    if ($LASTEXITCODE -or $mcp.Count -ne $expected) { throw "MCP stdio tests failed" }
+    foreach ($descriptor in $mcp[0..2]) { Assert-Contract target $descriptor $true }
+    if ($IsWindows -or $IsLinux) {
+        Assert-Contract workflow-report $mcp[3] $true
+        $report = $mcp[3] | ConvertFrom-Json -AsHashtable
+        $report.roles[0].gates[0].path = 'unexpected'
+        Assert-Contract workflow-report ($report | ConvertTo-Json -Depth 10) $false
+        $report = $mcp[3] | ConvertFrom-Json -AsHashtable
+        $report.history = @()
+        Assert-Contract workflow-report ($report | ConvertTo-Json -Depth 10) $false
+    }
+    Write-Output 'MCP stdio and output contracts passed'
     $legacy = & $bin check --syntax-only hello/src/main.aion --json
     if ($LASTEXITCODE) { throw "Legacy syntax failed" }
     Assert-Contract diagnostic $legacy $true

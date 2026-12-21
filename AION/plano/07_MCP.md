@@ -6,6 +6,8 @@ A E21 implementa o [adaptador MCP por stdio](../../docs/adr/0006-mcp-boundary.md
 
 A E22 inclui `project.inspect` quando o operador autoriza um diretório de projeto com `--workspace`. A ferramenta retorna metadados e o layout declarado em `aion.toml`, lido na inicialização. A listagem da árvore física permanece no planejamento.
 
+A E31 inclui `workflow.report` quando o operador autoriza um diretório de fluxo com `--workflow`. O adaptador lê `workflow.json` na inicialização e expõe o [relatório validado](../../docs/adr/0041-workflow-report.md) em modo somente leitura.
+
 Ferramentas previstas:
 
 | Tool | Finalidade | Permissão |
@@ -15,6 +17,7 @@ Ferramentas previstas:
 | `language.spec` | consultar gramática e contratos | leitura |
 | `target.list` | enumerar alvos experimentais | leitura |
 | `target.inspect` | consultar a descrição de um alvo experimental | leitura |
+| `workflow.report` | consultar o relatório de um fluxo capturado na inicialização | leitura no fluxo autorizado |
 | `package.search` | buscar pacote local/registry confiável | leitura/rede autorizada |
 | `package.add` | atualizar manifesto/lockfile | escrita + consentimento para dependências |
 | `compiler.check` | checagem e diagnósticos JSON | execução isolada |

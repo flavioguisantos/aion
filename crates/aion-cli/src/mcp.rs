@@ -1,8 +1,10 @@
 //! Local MCP adapter. Modern calls carry their own version and capabilities.
 //! Only the legacy handshake has session state. No requests are queued.
+mod snapshot;
 mod tools;
 
 use serde_json::{Value, json};
+use snapshot::Snapshots;
 use std::{
     io::{self, BufRead, Read, Write},
     time::{Duration, Instant},
@@ -15,9 +17,14 @@ const CAPS: &str = "io.modelcontextprotocol/clientCapabilities";
 const CLIENT: &str = "io.modelcontextprotocol/clientInfo";
 const FRAME_LIMIT: usize = 65536;
 
-pub(super) fn serve(snapshot: Option<Value>) -> io::Result<()> {
+pub(super) fn serve(workspace: Option<&str>, workflow: Option<&str>) -> Result<(), &'static str> {
+    let snapshots = Snapshots::load(workspace, workflow)?;
+    run(snapshots).map_err(|_| "MCP stdio failure")
+}
+
+fn run(snapshots: Snapshots) -> io::Result<()> {
     let mut session = Session {
-        snapshot,
+        snapshots,
         ..Session::default()
     };
     let mut input = io::stdin().lock();
@@ -75,7 +82,7 @@ enum LegacyState {
 
 #[derive(Default)]
 struct Session {
-    snapshot: Option<Value>,
+    snapshots: Snapshots,
     legacy: LegacyState,
     calls: Option<(Instant, u8)>,
 }
@@ -173,7 +180,7 @@ impl Session {
                 ));
             }
             "tools/list" if params.get("cursor").is_none() => {
-                json!({"tools":tools::list(self.snapshot.is_some())})
+                json!({"tools":tools::list(&self.snapshots)})
             }
             "tools/list" => return invalid(),
             "tools/call" => {
@@ -184,7 +191,7 @@ impl Session {
                         "Tool call limit reached. Retry in one second",
                     ));
                 }
-                match tools::call(params, self.snapshot.as_ref()) {
+                match tools::call(params, &self.snapshots) {
                     Ok(result) => result,
                     Err(message) => return Some(error(Some(id), -32602, message)),
                 }

@@ -34,8 +34,8 @@ def frame(message):
     return json.dumps(message, ensure_ascii=False).encode() + b"\r\n"
 
 
-def exchange(messages, ids, workspace=None):
-    command = CLI if workspace is None else [*CLI, "--workspace", workspace]
+def exchange(messages, ids, *options):
+    command = [*CLI, *options]
     with tempfile.TemporaryDirectory() as cwd:
         result = subprocess.run(command, cwd=cwd, input=b"".join(map(frame, messages)),
                                 capture_output=True, timeout=15, check=True)
@@ -147,7 +147,7 @@ def check_project(tools):
             "kind": "lib", "entry": "src/lib.aion", "name": "pricing",
             "targets": sorted(TARGETS), "profile": "core", "dependencies": []}),
     ]:
-        reply, = exchange([call], [1], ROOT / project)
+        reply, = exchange([call], [1], "--workspace", ROOT / project)
         assert reply["result"]["structuredContent"] == expected
 
     with tempfile.TemporaryDirectory() as temp:
@@ -166,7 +166,7 @@ def check_project(tools):
             rpc("tools/call", 6, **META, **inspect, arguments={"workspace": str(root)}),
             rpc("tools/call", 7, **META, **inspect, arguments=None),
             rpc("tools/call", 8, **META, name="target.list"),
-        ], list(range(9)), root)
+        ], list(range(9)), "--workspace", root)
         catalog = replies[0]["result"]["tools"]
         assert catalog == replies[3]["result"]["tools"] and catalog[:-1] == tools
         tool = catalog[-1]
@@ -185,75 +185,151 @@ def check_project(tools):
         assert replies[8]["result"]["structuredContent"] == {"targets": TARGETS}
         assert list(root.iterdir()) == [manifest] and manifest.read_bytes() == exact
 
-        # The startup snapshot survives subsequent deletion, even before the first inspection.
-        with subprocess.Popen([*CLI, "--workspace", root], cwd=temp, stdin=subprocess.PIPE,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
-            timer = Timer(15, child.kill)
-            timer.start()
-            try:
-                child.stdin.write(frame(rpc("ping", 0)))
-                child.stdin.flush()
-                assert json.loads(child.stdout.readline())["result"] == {}
-                manifest.unlink()
-                out, err = child.communicate(frame(call), timeout=10)
-                assert child.returncode == 0 and not err
-                assert json.loads(out)["result"]["structuredContent"] == cart
-            finally:
-                timer.cancel()
-                if child.poll() is None:
-                    child.kill()
+        check_deletion("--workspace", manifest, call, cart)
+        invalid = [b"PRIVATE =", raw.replace(b"packages/pricing", b"../PRIVATE"),
+                   raw.replace(b"src/main.aion", b"../PRIVATE"), raw + b'\nsecret = "PRIVATE"']
+        check_scope_errors("--workspace", "aion.toml", raw, invalid)
 
 
-def check_workspace_errors():
+def check_deletion(flag, path, call, expected):
+    # The startup snapshot survives subsequent deletion, even before the first inspection.
+    with subprocess.Popen([*CLI, flag, path.parent], cwd=path.parent.parent, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+        timer = Timer(15, child.kill)
+        timer.start()
+        try:
+            child.stdin.write(frame(rpc("ping", 0)))
+            child.stdin.flush()
+            assert json.loads(child.stdout.readline())["result"] == {}
+            path.unlink()
+            out, err = child.communicate(frame(call), timeout=10)
+            assert child.returncode == 0 and not err
+            assert json.loads(out)["result"]["structuredContent"] == expected
+        finally:
+            timer.cancel()
+            if child.poll() is None:
+                child.kill()
+
+
+def reject_startup(*args, status=3):
+    result = subprocess.run([*CLI, *args], capture_output=True, input=frame(rpc("ping", 1)), timeout=5)
+    assert result.returncode == status and result.stdout == b""
+    assert result.stderr and b"PRIVATE" not in result.stderr
+
+
+def check_scope_errors(flag, filename, raw, invalid):
     def reject(*args, status=3):
-        result = subprocess.run([*CLI, "--workspace", *args], capture_output=True, input=b"", timeout=5)
-        assert result.returncode == status and result.stdout == b""
-        assert result.stderr and b"PRIVATE" not in result.stderr
+        reject_startup(flag, *args, status=status)
 
     with tempfile.TemporaryDirectory() as temp:
         base = Path(temp).resolve()
         root = base / "PRIVATE"
         root.mkdir()
-        manifest = root / "aion.toml"
+        path = root / filename
         reject(status=2)
-        reject(root, "--workspace", root, status=2)
+        reject(root, flag, root, status=2)
         reject(root)
-        manifest.mkdir()
+        path.mkdir()
         reject(root)
-        manifest.rmdir()
-        raw = (ROOT / "tests/projects/cart/aion.toml").read_bytes()
-        for data in [b"", b"\xff", b"PRIVATE =", raw + b"\n# PRIVATE".ljust(65537 - len(raw)),
-                     raw.replace(b"packages/pricing", b"../PRIVATE"),
-                     raw.replace(b"src/main.aion", b"../PRIVATE"), raw + b'\nsecret = "PRIVATE"']:
-            manifest.write_bytes(data)
+        path.rmdir()
+        for data in [b"", b"\xff", raw.ljust(65537), *invalid]:
+            path.write_bytes(data)
             reject(root)
-        manifest.write_bytes(raw)
-        reject(manifest)
+        path.write_bytes(raw)
+        reject(path)
         reject(root / ".." / "PRIVATE")
         reject("PRIVATE")
-        linked = base / "other.toml"
-        os.link(manifest, linked)
+        linked = base / "other"
+        os.link(path, linked)
         reject(root)
-        manifest.unlink()
+        path.unlink()
         if os.name == "nt":
             import _winapi
             _winapi.CreateJunction(str(root), str(base / "junction"))
-            manifest.write_bytes(raw)
+            path.write_bytes(raw)
             reject(base / "junction")
             reject(str(root) + ":PRIVATE")
             reject("\\\\?\\" + str(root))
         else:
-            manifest.symlink_to(linked)
+            path.symlink_to(linked)
             reject(root)
-            manifest.unlink()
-            os.mkfifo(manifest)
+            path.unlink()
+            os.mkfifo(path)
             reject(root)
-            manifest.unlink()
-            manifest.write_bytes(raw)
+            path.unlink()
+            path.write_bytes(raw)
             (base / "link").symlink_to(root, target_is_directory=True)
             reject(base / "link")
             (base / "ancestor").symlink_to(base, target_is_directory=True)
             reject(base / "ancestor/PRIVATE")
+
+
+def check_workflow(tools):
+    call = rpc("tools/call", 1, **META, name="workflow.report")
+    cart = ROOT / "tests/projects/cart"
+    for options in [(), ("--workspace", cart)]:
+        reply, = exchange([call], [1], *options)
+        assert reply["error"]["code"] == -32602
+
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp).resolve() / "PRIVATE workflow á"
+
+        def workflow(command, *args):
+            result = subprocess.run([CLI[0], "workflow", command, root, *args], check=True,
+                                    capture_output=True, timeout=5)
+            return json.loads(result.stdout)
+
+        workflow("init", "--ui")
+        workflow("transition", "analyst", "running", "--revision", "0")
+        workflow("transition", "analyst", "passed", "--revision", "1",
+                 "--evidence", "1=review", "--evidence", "2=sign-off", "--artifact", "2=criteria.v1")
+        workflow("cancel", "--revision", "2")
+        expected = workflow("report")
+        assert expected["workflow_state"] == "canceled"
+        path = root / "workflow.json"
+        raw = path.read_bytes()
+        (root / "workflow.lock").unlink()
+        stage = root / "workflow.tmp"
+        stage.write_bytes(b"PRIVATE")
+        replies = exchange([
+            rpc("tools/list", 0, **META), call, rpc("initialize", 2, **INIT),
+            notify("notifications/initialized"), rpc("tools/list", 3),
+            rpc("tools/call", 4, name="workflow.report", arguments={}),
+            rpc("tools/call", 5, name="workflow.report", arguments={"path": "../PRIVATE"}),
+            rpc("tools/call", 6, **META, name="workflow.report", arguments={"revision": 1}),
+            rpc("tools/call", 7, **META, name="workflow.report", arguments=None),
+            rpc("tools/call", 8, **META, name="project.inspect"),
+        ], list(range(9)), "--workflow", root)
+        catalog = replies[0]["result"]["tools"]
+        assert catalog == replies[3]["result"]["tools"] and catalog[:-1] == tools
+        tool = catalog[-1]
+        assert tool["name"] == "workflow.report" and tool["annotations"] == tools[0]["annotations"]
+        assert tool["inputSchema"] == tools[0]["inputSchema"]
+        assert tool["outputSchema"] == json.loads((ROOT / "schemas/workflow-report.schema.json").read_bytes())
+        for i in (1, 4):
+            result = replies[i]["result"]
+            assert result["isError"] is False and result["structuredContent"] == expected
+            assert json.loads(result["content"][0]["text"]) == expected
+        for i in (5, 6):
+            assert replies[i]["result"]["isError"] and "structuredContent" not in replies[i]["result"]
+        assert replies[7]["error"]["code"] == replies[8]["error"]["code"] == -32602
+        print(json.dumps(replies[1]["result"]["structuredContent"]))  # Validate the advertised schema in CI.
+
+        for options in [("--workspace", cart, "--workflow", root), ("--workflow", root, "--workspace", cart)]:
+            listing, report, project = exchange([
+                rpc("tools/list", 0, **META), call, rpc("tools/call", 2, **META, name="project.inspect"),
+            ], [0, 1, 2], *options)
+            both = listing["result"]["tools"]
+            assert both[:-2] == tools and both[-2]["name"] == "project.inspect" and both[-1] == tool
+            assert report["result"]["structuredContent"] == expected
+            assert project["result"]["structuredContent"]["name"] == "cart"
+        reject_startup("--workspace", cart, "--workflow", cart)
+        reject_startup("--workflow", root, "--workspace", root)
+        assert set(root.iterdir()) == {path, stage} and path.read_bytes() == raw and stage.read_bytes() == b"PRIVATE"
+        check_deletion("--workflow", path, call, expected)
+        invalid = [b'{"PRIVATE":1}', raw.rstrip(b"\n") + b"\r\n", raw.replace(b'"gate":2', b'"gate":1'),
+                   raw.replace(b'"workflow_state":"canceled"', b'"workflow_state":"active"')]
+        check_scope_errors("--workflow", "workflow.json", raw, invalid)
 
 
 if __name__ == "__main__":
@@ -262,4 +338,4 @@ if __name__ == "__main__":
     check_errors()
     if sys.platform in ("linux", "win32"):
         check_project(tools)
-        check_workspace_errors()
+        check_workflow(tools)

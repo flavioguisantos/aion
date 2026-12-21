@@ -9,7 +9,7 @@ use std::{
 };
 
 const MAX_HISTORY: usize = 256;
-const MAX_BYTES: usize = 65_536;
+pub(crate) const MAX_BYTES: usize = 65_536;
 const MAX_ATTEMPTS: u8 = 3;
 pub(crate) const SCHEMA: &str = "1.5";
 pub(crate) const REPORT_SCHEMA: &str = "1.0";
@@ -422,18 +422,22 @@ impl Workflow {
         Ok(())
     }
 
-    // Only replay inputs from disk. Rebuilding the complete canonical snapshot
-    // checks the graph, every event and the derived state, including duplicate keys.
     fn load(path: &Path) -> Result<(Self, Value), Error> {
         regular_file(path)?;
         let mut bytes = Vec::new();
         File::open(path)?
             .take(MAX_BYTES as u64 + 1)
             .read_to_end(&mut bytes)?;
+        Self::replay(&bytes)
+    }
+
+    // Rebuilding the complete canonical snapshot checks the graph, every
+    // event and the derived state, including duplicate keys.
+    fn replay(bytes: &[u8]) -> Result<(Self, Value), Error> {
         if bytes.len() > MAX_BYTES {
             return Err(Error::Invalid);
         }
-        let raw: Value = serde_json::from_slice(&bytes).map_err(|_| Error::Invalid)?;
+        let raw: Value = serde_json::from_slice(bytes).map_err(|_| Error::Invalid)?;
         let events = raw["history"].as_array().ok_or(Error::Invalid)?;
         if events.len() > MAX_HISTORY {
             return Err(Error::Invalid);
@@ -502,6 +506,11 @@ impl Workflow {
         }
         Ok((state, snapshot))
     }
+}
+
+pub(crate) fn report_from_bytes(bytes: &[u8]) -> Option<Value> {
+    let (state, snapshot) = Workflow::replay(bytes).ok()?;
+    Some(state.report(&snapshot["schema_version"]))
 }
 
 fn linked(meta: &Metadata) -> bool {

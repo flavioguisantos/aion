@@ -1,11 +1,13 @@
 //! Closed catalog of in-memory queries. No paths or executable arguments.
+use super::Snapshots;
 use crate::project;
 use serde_json::{Value, json};
 
 const SPEC: &str = include_str!("../../../../docs/language/spec.md");
 const TARGET_SCHEMA: &str = include_str!("../../../../schemas/target.schema.json");
+const REPORT_SCHEMA: &str = include_str!("../../../../schemas/workflow-report.schema.json");
 
-pub(super) fn list(with_project: bool) -> Value {
+pub(super) fn list(snapshots: &Snapshots) -> Value {
     let ids: Vec<_> = project::targets().map(|(id, _)| id).collect();
     let annotations = json!({"readOnlyHint":true, "openWorldHint":false});
     let empty = json!({"type":"object","properties":{},"additionalProperties":false});
@@ -35,7 +37,7 @@ pub(super) fn list(with_project: bool) -> Value {
             "annotations":annotations, "outputSchema":descriptor
         }
     ]);
-    if with_project {
+    if snapshots.project.is_some() {
         tools.as_array_mut().unwrap().push(json!({
             "name":"project.inspect",
             "description":"Read validated project metadata and declared layout captured at startup. Files and dependencies are not resolved.",
@@ -58,6 +60,15 @@ pub(super) fn list(with_project: bool) -> Value {
             }
         }));
     }
+    if snapshots.workflow.is_some() {
+        let schema: Value =
+            serde_json::from_str(REPORT_SCHEMA).expect("bundled workflow report schema");
+        tools.as_array_mut().unwrap().push(json!({
+            "name":"workflow.report",
+            "description":"Read the manual workflow report captured at startup. Evidence and artifact IDs are unverified references.",
+            "inputSchema":empty, "annotations":annotations, "outputSchema":schema
+        }));
+    }
     tools
 }
 
@@ -71,21 +82,23 @@ fn structured(data: Value) -> Value {
     result
 }
 
-pub(super) fn call(params: &Value, snapshot: Option<&Value>) -> Result<Value, &'static str> {
+pub(super) fn call(params: &Value, snapshots: &Snapshots) -> Result<Value, &'static str> {
     let empty = json!({});
     let args = params
         .get("arguments")
         .unwrap_or(&empty)
         .as_object()
         .ok_or("Expected arguments object")?;
-    match params["name"].as_str().ok_or("Expected tool name")? {
-        "project.inspect" => {
-            let data = snapshot.ok_or("Unknown tool")?;
-            if !args.is_empty() {
-                return Ok(text("This tool accepts no arguments", true));
-            }
-            Ok(structured(data.clone()))
+    let snapshot = |data: &Option<Value>| {
+        let data = data.as_ref().ok_or("Unknown tool")?;
+        if !args.is_empty() {
+            return Ok(text("This tool accepts no arguments", true));
         }
+        Ok(structured(data.clone()))
+    };
+    match params["name"].as_str().ok_or("Expected tool name")? {
+        "project.inspect" => snapshot(&snapshots.project),
+        "workflow.report" => snapshot(&snapshots.workflow),
         "language.spec" | "target.list" if !args.is_empty() => {
             Ok(text("This tool accepts no arguments", true))
         }

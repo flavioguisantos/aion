@@ -8,6 +8,8 @@ E21 implementa o [recorte de leitura por stdio](../../docs/adr/0006-mcp-boundary
 
 E22 acrescenta `project.inspect` sem argumentos. `aion mcp serve --transport stdio --workspace <diretório-absoluto>` autoriza a leitura de `aion.toml` na inicialização. A ferramenta retorna um retrato do manifesto por sessão e resume o layout declarado. O operador reinicia o processo para atualizar o retrato. A [ADR-0006](../../docs/adr/0006-mcp-boundary.md) define a superfície e os limites de acesso.
 
+A E31 acrescenta `workflow.report` sem argumentos. `aion mcp serve --transport stdio --workflow <diretório-absoluto>` autoriza a leitura de `workflow.json` na inicialização. A ferramenta devolve o mesmo relatório da CLI para o estado capturado. O cliente consulta esse resultado em memória. [Limites do adaptador](../../docs/adr/0006-mcp-boundary.md)
+
 - Core engine sem LLM; CLI, SDK e MCP usam os mesmos serviços.
 - Transporte MCP stdio primeiro; HTTP remoto apenas com autenticação, autorização, rate limit, isolamento e auditoria.
 - Tools propostas: `project.create`, `project.inspect`, `language.spec`, `requirements.validate`, `target.list`, `target.inspect`, `package.search`, `package.add`, `compiler.check`, `compiler.build`, `test.run`, `security.audit`, `artifact.package`, `release.report`.
