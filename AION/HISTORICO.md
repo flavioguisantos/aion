@@ -337,3 +337,13 @@ O schema de saída anunciado foi validado com respostas reais dos três tipos de
 ## Registro 37 · 2026-12-21 · Codex · Fechamento E22
 
 [CI de aae1972](https://github.com/flavioguisantos/aion/actions/runs/50803126493) aprovada nos jobs Windows, Linux amd64, Linux arm64 e índice OCI, incluindo a regressão kind no amd64. A captura é feita uma vez, requer armazenamento local confiável e um diretório estável no início. A árvore física e a validação com SDK MCP externo permanecem em aberto. M5 parcial. Próxima ação do projeto é delimitar o próximo recorte com base nos contratos e critérios do M5 em §§27/29.
+
+## Registro 38 · 2026-12-21 · Codex · E23
+
+Conferidos memória 66, controle, D13, §§0/8/27/29 e ADR-0006. E23 aberta no controle e delegada ao GPT-6.3 Astra, esforço alto (`high`), para definir e validar o contrato do grafo. Escolhido o recorte de planejamento local. Sinais explícitos determinam os especialistas, e a CLI emite uma proposta sem acesso ao workspace nem execução de agentes. O contrato está na ADR-0034. O WSL exigiu execução autorizada após E_ACCESSDENIED na sandbox. A consulta inicial de CI do fechamento E22 foi corrigida para usar a chave `repo_full_name` do conector. A busca do Python via uv falhou por escrita negada no cache e identificou o executável instalado de Python 3.13 para chamada direta.
+
+Confirmada a execução do subagente com o modelo e esforço escolhidos. Revisados o grafo, o comando, o JSON e os três testes de integração, incluindo as 16 combinações dos quatro sinais, ordem inversa das flags, dependências, relatório de erro e Unicode inválido. O Cargo do executor usou cópias no cache incremental quando hard links ficaram indisponíveis. A [CI do fechamento E22](https://github.com/flavioguisantos/aion/actions/runs/50804044521) passou e `git ls-remote` confirmou c149a8a no remoto após a primeira tentativa sem DNS na sandbox.
+
+`tests/ci.ps1` com Python 3.13 passou 51 testes Rust e o conjunto de contratos no Windows. A primeira execução de `tests/ci-wsl.py` passou 53 testes Rust, mas a fixture que usava o instante atual recebeu E-AUDIT-002 na verificação OSV. Atribuída uma hora de margem à fixture válida, preservando os casos de índice futuro e vencido e a validação do auditor. A suíte Windows passou novamente e o Ubuntu isolado repete a validação.
+
+A segunda execução de `tests/ci-wsl.py` passou os 53 testes Rust, o contrato OSV e as regressões MCP e de schemas. O exemplo com quatro sinais confirmou os nove papéis selecionados no executável Windows. O recorte entrega o plano, mantendo execução, estado persistente, aprovações e limites para fases posteriores. ARM64, Docker e kind ficam para a CI.

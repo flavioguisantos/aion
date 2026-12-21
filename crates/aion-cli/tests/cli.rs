@@ -43,6 +43,134 @@ impl Drop for Project {
 }
 
 #[test]
+fn workflow_plan_covers_every_scope_and_preserves_independent_reviews() {
+    use serde_json::json;
+
+    let p = Project::new();
+    let flags = ["--ui", "--database", "--infrastructure", "--public-docs"];
+    for mask in 0..16 {
+        let mut args = vec!["workflow", "plan"];
+        for (i, flag) in flags.iter().enumerate() {
+            if mask & (1 << i) != 0 {
+                args.push(flag);
+            }
+        }
+        let output = p.run(&args, 0);
+        assert!(output.stderr.is_empty());
+        args[2..].reverse();
+        assert_eq!(output.stdout, p.run(&args, 0).stdout);
+        let plan: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(plan["schema_version"], "1.0");
+        assert_eq!(plan["scope"], "workflow.plan");
+        assert_eq!(plan["planning_only"], true);
+        assert_eq!(plan["permissions"], json!([]));
+        assert_eq!(
+            plan["signals"],
+            json!({
+                "ui": mask & 1 != 0,
+                "database": mask & 2 != 0,
+                "infrastructure": mask & 4 != 0,
+                "public_docs": mask & 8 != 0,
+            })
+        );
+
+        let roles = plan["roles"].as_array().unwrap();
+        let expected: [(&str, bool, &[&str]); 9] = [
+            ("analyst", true, &[]),
+            ("architect", true, &["analyst"]),
+            ("ux_designer", mask & 1 != 0, &["architect"]),
+            ("database_specialist", mask & 2 != 0, &["architect"]),
+            (
+                "developer",
+                true,
+                &["architect", "ux_designer", "database_specialist"],
+            ),
+            ("devops", mask & 4 != 0, &["developer"]),
+            ("technical_writer", mask & 8 != 0, &["developer"]),
+            (
+                "qa",
+                true,
+                &["developer", "ux_designer", "database_specialist"],
+            ),
+            (
+                "security_release",
+                true,
+                &["qa", "devops", "technical_writer"],
+            ),
+        ];
+        assert_eq!(roles.len(), expected.len());
+        let mut prior = Vec::new();
+        for (role, (id, selected, deps)) in roles.iter().zip(expected) {
+            assert_eq!(role["role"], id);
+            assert_eq!(role["selected"], selected, "{mask}: {id}");
+            assert!(!role["reason"].as_str().unwrap().is_empty());
+            for key in ["deliverables", "gates"] {
+                let items = role[key].as_array().unwrap();
+                assert_eq!(items.is_empty(), !selected);
+                assert!(items.iter().all(|v| !v.as_str().unwrap().is_empty()));
+            }
+            let required: Vec<_> = deps
+                .iter()
+                .copied()
+                .filter(|dep| selected && prior.contains(dep))
+                .collect();
+            assert_eq!(role["depends_on"], json!(required), "{mask}: {id}");
+            if selected {
+                prior.push(id);
+            }
+        }
+    }
+    assert_eq!(fs::read_dir(&p.0).unwrap().count(), 0);
+}
+
+#[test]
+fn workflow_rejects_invalid_inputs_without_echoing_them_or_returning_a_plan() {
+    let p = Project::new();
+    for args in [
+        &["workflow"][..],
+        &["workflow", "run"],
+        &["workflow", "plan", "--ui", "--ui"],
+        &["workflow", "plan", "--database", "--deploy"],
+        &["workflow", "plan", "--json"],
+        &["workflow", "plan", "private-input"],
+    ] {
+        let out = p.run(args, 2);
+        assert!(out.stderr.is_empty());
+        assert!(!String::from_utf8_lossy(&out.stdout).contains("private-input"));
+        let error: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(error["scope"], "workflow.plan");
+        assert_eq!(error["schema_version"], "1.0");
+        assert_eq!(error["diagnostics"][0]["code"], "E-USAGE-001");
+        assert!(error.get("roles").is_none());
+    }
+}
+
+#[test]
+#[cfg(any(windows, unix))]
+fn workflow_invalid_unicode_keeps_the_json_error_contract() {
+    #[cfg(windows)]
+    let invalid = {
+        use std::os::windows::ffi::OsStringExt;
+        std::ffi::OsString::from_wide(&[0xd800])
+    };
+    #[cfg(unix)]
+    let invalid = {
+        use std::os::unix::ffi::OsStringExt;
+        std::ffi::OsString::from_vec(vec![0xff])
+    };
+    let out = Command::new(env!("CARGO_BIN_EXE_aion"))
+        .args(["workflow", "plan"])
+        .arg(invalid)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stderr.is_empty());
+    let error: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(error["scope"], "workflow.plan");
+    assert_eq!(error["diagnostics"][0]["code"], "E-USAGE-001");
+}
+
+#[test]
 fn create_check_and_preserve_user_work() {
     let p = Project::new();
     p.run(&["new", "hello", "--template", "cli"], 0);

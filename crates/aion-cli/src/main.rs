@@ -1,5 +1,6 @@
 mod mcp;
 mod project;
+mod workflow;
 use aion_syntax::{Diagnostic, Position};
 use serde_json::{Value, json};
 use std::{
@@ -10,7 +11,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli|server|cart-server] [--target linux-x86_64|linux-arm64 (servers)]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64|arm64 [--json]\naion package kubernetes [directory] --product server --arch amd64|arm64 [--json]\naion package oci-index --amd64 FILE --arm64 FILE --output DIRECTORY [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64|linux-arm64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\naion mcp serve --transport stdio [--workspace <absolute-project-directory>]\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server|cart-server] [--target linux-x86_64|linux-arm64 (servers)]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64|arm64 [--json]\naion package kubernetes [directory] --product server --arch amd64|arm64 [--json]\naion package oci-index --amd64 FILE --arm64 FILE --output DIRECTORY [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64|linux-arm64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\naion mcp serve --transport stdio [--workspace <absolute-project-directory>]\naion workflow plan [--ui] [--database] [--infrastructure] [--public-docs] (JSON)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -34,18 +35,22 @@ impl Report {
             })],
         }
     }
+    fn emit_json(self, version: &str, scope: &str) -> ExitCode {
+        println!(
+            "{}",
+            json!({"schema_version":version,"scope":scope,"diagnostics":self.diagnostics})
+        );
+        ExitCode::from(self.status)
+    }
     fn emit(self, machine: bool, semantic: bool) -> ExitCode {
         if machine {
-            let (version, scope) = if semantic {
-                ("1.1", "semantic")
+            return if semantic {
+                self.emit_json("1.1", "semantic")
             } else {
-                ("1.0", "syntax")
+                self.emit_json("1.0", "syntax")
             };
-            println!(
-                "{}",
-                json!({"schema_version":version,"scope":scope,"diagnostics":self.diagnostics})
-            );
-        } else if self.status == 0 {
+        }
+        if self.status == 0 {
             eprintln!("OK");
         } else {
             for d in self.diagnostics {
@@ -277,7 +282,19 @@ fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let machine = args.iter().any(|s| s == "--json");
     let usage = || Report::fail(2, "E-USAGE-001", None, "Invalid arguments", HELP);
-    let Some(args) = args.iter().map(|s| s.to_str()).collect::<Option<Vec<_>>>() else {
+    let parsed = args.iter().map(|s| s.to_str()).collect::<Option<Vec<_>>>();
+    if args.first().is_some_and(|s| s == "workflow") {
+        let plan = match parsed.as_deref() {
+            Some(["workflow", "plan", flags @ ..]) => workflow::plan(flags),
+            _ => None,
+        };
+        let Some(plan) = plan else {
+            return usage().emit_json("1.0", "workflow.plan");
+        };
+        println!("{plan}");
+        return ExitCode::SUCCESS;
+    }
+    let Some(args) = parsed else {
         return usage().emit(machine, false);
     };
     let semantic =

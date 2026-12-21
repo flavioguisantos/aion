@@ -22,3 +22,4 @@
 - [0031 Offline server audit](0031-server-audit.md) — Experimental M4 subset
 - [0032 Local server tests](0032-server-tests.md) — Experimental M4 subset
 - [0033 OSV advisory matching](0033-server-advisories.md) — Experimental M4 subset
+- [0034 Deterministic workflow planning](0034-workflow-plan.md) — Experimental M5 subset

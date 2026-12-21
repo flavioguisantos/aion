@@ -1,5 +1,5 @@
 """Offline CLI contract tests using artificial advisories."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -25,14 +25,15 @@ def main(binary):
         assert audit(1)["diagnostics"][0]["code"] == "E-AUDIT-002"
         version = next(c["version"] for c in json.loads(subprocess.check_output(
             [binary, "audit", "shop", "--json"]))["runtime"]["crates"] if c["name"] == "serde_json")
-        now = datetime.now(timezone.utc).isoformat()
+        # Keep the valid fixture away from the future boundary during clock adjustments.
+        recent = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
         package = {"package": {"ecosystem": "crates.io", "name": "serde_json"},
                    "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": version}]}]}
         with ZipFile(archive, "w") as output:
             for key in ["TEST-1", "TEST-2"]:
-                record = {"id": key, "modified": now, "affected": [package, package]}
+                record = {"id": key, "modified": recent, "affected": [package, package]}
                 if key == "TEST-2":
-                    record["withdrawn"] = now
+                    record["withdrawn"] = recent
                 output.writestr(key + ".json", json.dumps(record))
         subprocess.run([sys.executable, "-I", "-B", tool, archive, index], check=True, timeout=15)
         report = audit(0)
