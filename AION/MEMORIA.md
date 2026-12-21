@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 69 · 2026-12-21 · M5 parcial, E23 validada localmente · [Registro 38](HISTORICO.md)**
+**Revisão 71 · 2026-12-21 · M5 parcial, E23 publicada · [Registro 39](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -32,7 +32,7 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E20 publicada em 157beb1 e baf6a28 · M4 experimental concluído** — [Métricas de aplicação](../docs/adr/0017-local-kubernetes.md#application-metrics) confirmadas nas três réplicas no kind amd64. [Aceite](plano/29_ROADMAP.md#aceite-experimental-de-m4-em-2026-12-20).
 - **E21 publicada em 0f5918d · M5 parcial** — [Base MCP stdio](../docs/adr/0006-mcp-boundary.md) com três ferramentas sobre dados embutidos e duas revisões do protocolo. CI aprovada no Windows e nos dois Linux.
 - **E22 publicada em aae1972 · M5 parcial** — [Inspeção de projeto por MCP](../docs/adr/0006-mcp-boundary.md#workspace-snapshot) de um manifesto por workspace autorizado. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50803126493) no Windows, Linux amd64 e arm64 e índice OCI.
-- **E23 validada localmente · M5 parcial** — [Planejador local dos nove papéis](../docs/adr/0034-workflow-plan.md) implementado pelo GPT-6.3 Astra com esforço alto. 51 testes Rust no Windows, 53 no Ubuntu e contratos aprovados. Próxima ação, publicar e confirmar a CI.
+- **E23 publicada em de176d1 · M5 parcial** — [Planejador local dos nove papéis](../docs/adr/0034-workflow-plan.md) implementado pelo GPT-6.3 Astra com esforço alto. 51 testes Rust no Windows, 53 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50805481150). Próxima ação, delimitar o contrato local de estado e transições do fluxo.
 
 ## Regra permanente D13 — seleção automática por tarefa
 

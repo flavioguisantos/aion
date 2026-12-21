@@ -347,3 +347,9 @@ Confirmada a execução do subagente com o modelo e esforço escolhidos. Revisad
 `tests/ci.ps1` com Python 3.13 passou 51 testes Rust e o conjunto de contratos no Windows. A primeira execução de `tests/ci-wsl.py` passou 53 testes Rust, mas a fixture que usava o instante atual recebeu E-AUDIT-002 na verificação OSV. Atribuída uma hora de margem à fixture válida, preservando os casos de índice futuro e vencido e a validação do auditor. A suíte Windows passou novamente e o Ubuntu isolado repete a validação.
 
 A segunda execução de `tests/ci-wsl.py` passou os 53 testes Rust, o contrato OSV e as regressões MCP e de schemas. O exemplo com quatro sinais confirmou os nove papéis selecionados no executável Windows. O recorte entrega o plano, mantendo execução, estado persistente, aprovações e limites para fases posteriores. ARM64, Docker e kind ficam para a CI.
+
+`git diff --cached --check` passou. Push de de176d1 para origin/main confirmado por `git ls-remote`. A consulta da execução pelo SHA abreviado não encontrou resultados. O SHA completo confirmou a [CI da E23](https://github.com/flavioguisantos/aion/actions/runs/50805481150) em andamento.
+
+## Registro 39 · 2026-12-21 · Codex · Fechamento E23
+
+[CI de de176d1](https://github.com/flavioguisantos/aion/actions/runs/50805481150) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. A seleção depende do escopo informado na CLI. O comando entrega JSON e nenhum agente é executado. M5 parcial. Próxima ação, delimitar o contrato local de estado e transições do fluxo conforme §27.2.
