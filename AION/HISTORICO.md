@@ -413,3 +413,9 @@ Definidos `workflow pause` e `workflow resume`, eventos de controle na mesma seq
 Confirmada a [CI de fechamento da E26](https://github.com/flavioguisantos/aion/actions/runs/50861663666) e a execução do GPT-6.3 Astra com esforço alto. Revisados a CLI, o replay, os testes e os contratos no README, nas ADRs 0035–0038 e em §27.2. `tests/ci.ps1` com Python 3.13 e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, contratos e respectivamente 70 e 73 testes Rust. A suíte Windows rodou com autorização para o hard link do teste MCP. O cache incremental usou cópias.
 
 Os estados reais 1.0, 1.1 e 1.2 preservaram os bytes em `status` e migraram para 1.3 na primeira pausa. Conferidos revisão, histórico, exigência de evidências, papéis e contadores após a retomada. Em doze disputas locais entre `pause` e o início de um papel na mesma revisão, apenas um comando gravou em cada disputa. Os testes cobrem mudanças recusadas durante a pausa, controles inválidos no replay e a reserva do último evento para `resume`. ARM64, Docker e kind ficam para a CI remota.
+
+Passaram os 21 testes focados de workflow e os 13 comandos do README no Windows. `git diff --cached --check` passou. Push de dea3fb1 para origin/main confirmado por `git ls-remote`. A [CI da E27](https://github.com/flavioguisantos/aion/actions/runs/50862602476) está em andamento.
+
+## Registro 47 · 2026-12-21 · Codex · Fechamento E27
+
+[CI de dea3fb1](https://github.com/flavioguisantos/aion/actions/runs/50862602476) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. A pausa bloqueia alterações de papéis no registro local até a retomada. Processos e agentes seguem sob controle do operador. M5 parcial. Próxima ação, delimitar o cancelamento manual do fluxo inteiro conforme §27.2.
