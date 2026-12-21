@@ -1,6 +1,6 @@
 # ADR-0006 — MCP boundary
 
-Status — Accepted for the experimental read-only adapter (E21–E22, E31)
+Status — Accepted for the experimental read-only adapter (E21–E22, E31–E32)
 
 ## Decision
 
@@ -43,7 +43,7 @@ Use a trusted local filesystem and stable directories during startup. The checks
 
 ## Protocol
 
-- [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) uses per-request `params._meta`. Supply `io.modelcontextprotocol/protocolVersion` and an object for `io.modelcontextprotocol/clientCapabilities`. Client identity is optional. [Discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) via `server/discover` is optional for clients. Direct `tools/list` and `tools/call` requests work independently. An unsupported metadata version returns `-32022` with requested and supported versions.
+- [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) uses per-request `params._meta`. Supply `io.modelcontextprotocol/protocolVersion` and an object for `io.modelcontextprotocol/clientCapabilities`. Client identity is optional. [Discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) via `server/discover` is optional for clients. Direct `tools/list` and `tools/call` requests work independently. An unsupported metadata version returns `-32022` with requested and supported versions. Discovery and tool listing declare `ttlMs: 0` and `cacheScope: "private"` so clients treat results as immediately stale and keep them out of shared caches. [Cache semantics](https://py.sdk.modelcontextprotocol.io/client/caching/)
 - [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) uses one legacy handshake per process. Send `initialize` with protocol version, client information and capabilities. The server offers 2025-11-25 for this flow. If compatible, send `notifications/initialized` before using tools. Legacy `ping` is available throughout. Modern requests cannot advance the legacy handshake.
 - Each [stdio](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio) frame is one UTF-8 JSON-RPC object terminated by LF. IDs are strings or integers representable as signed or unsigned 64-bit values. Notifications receive no reply. There are no batches, cursors, subscriptions, tasks or server-initiated requests. Responses are flushed individually. EOF ends the process.
 
@@ -54,3 +54,5 @@ Input is capped at 65,536 bytes before LF, counting any CR. A larger frame is dr
 All tool calls are finite in-memory lookups. Cancellation notifications are consumed after any preceding reply. There is no preemption or wall-clock deadline on startup filesystem access or blocked pipes. Clients should enforce timeouts and close or terminate their subprocess if unresponsive. Long-running tools would require active cancellation, deadlines, resource isolation and audit records.
 
 The CI [protocol test](../../tests/mcp.py) runs the executable in an empty directory, exercises both revisions, checks [tool errors](https://modelcontextprotocol.io/specification/2026-07-28/server/tools), verifies framing and recovery, and emits three target descriptors for schema validation. On Windows and Linux it also emits a canceled workflow report and checks independent and combined scopes, invalid arguments, invalid snapshots, links, size limits and removal after startup. [CLI integration tests](../../crates/aion-cli/tests/cli.rs) compare the MCP report with the CLI across state versions 1.0 through 1.5. A Rust unit test checks the call window with explicit timestamps.
+
+The opt-in [SDK test](../../tests/mcp_sdk.py) uses the official Python SDK 2.4.0 `Client` with `StdioServerParameters`. It checks 2026-07-28 discovery in `auto` mode, the 2025-11-25 handshake in `legacy` mode, server identity, both tool catalogs, and calls with and without the startup flags. It verifies text and structured results for `target.list`, `project.inspect`, and `workflow.report`, including full CLI report parity for a temporary canceled workflow. It also verifies the JSON-RPC error for a tool lacking startup authorization and the tool error for an invalid argument. The SDK's result validation stays enabled. [SDK distribution](https://pypi.org/project/mcp/2.4.0/) · [stdio client documentation](https://py.sdk.modelcontextprotocol.io/client/transports/#stdio) · [Reproduction](../../README.md#verify-with-the-official-mcp-python-sdk)

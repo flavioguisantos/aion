@@ -10,6 +10,8 @@ E22 acrescenta `project.inspect` sem argumentos. `aion mcp serve --transport std
 
 A E31 acrescenta `workflow.report` sem argumentos. `aion mcp serve --transport stdio --workflow <diretório-absoluto>` autoriza a leitura de `workflow.json` na inicialização. A ferramenta devolve o mesmo relatório da CLI para o estado capturado. O cliente consulta esse resultado em memória. [Limites do adaptador](../../docs/adr/0006-mcp-boundary.md)
 
+A E32 verifica descoberta, catálogos e relatórios com o SDK Python oficial do MCP nas duas revisões stdio. Na revisão 2026-07-28, as respostas de `server/discover` e `tools/list` declaram cache privado com validade zero. A prova usa [dependências fixadas por hash](../../tests/mcp-sdk-requirements.txt) em Ubuntu isolado.
+
 - Core engine sem LLM; CLI, SDK e MCP usam os mesmos serviços.
 - Transporte MCP stdio primeiro; HTTP remoto apenas com autenticação, autorização, rate limit, isolamento e auditoria.
 - Tools propostas: `project.create`, `project.inspect`, `language.spec`, `requirements.validate`, `target.list`, `target.inspect`, `package.search`, `package.add`, `compiler.check`, `compiler.build`, `test.run`, `security.audit`, `artifact.package`, `release.report`.

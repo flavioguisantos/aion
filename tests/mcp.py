@@ -63,6 +63,7 @@ def check_legacy():
     assert replies[1]["result"] == {}
     assert replies[3]["result"] == {"protocolVersion": LEGACY, "serverInfo": INFO, "capabilities": {"tools": {}}}
     assert replies[4]["error"]["code"] == -32602
+    assert replies[5]["result"].keys() == {"tools"}
     assert replies[6]["result"]["structuredContent"] == {"targets": TARGETS}
     assert [r["error"]["code"] for r in replies[-3:]] == [-32600, -32601, -32602]
     fallback, = exchange([rpc("initialize", 1, **(INIT | {"protocolVersion": "2025-03-26"}))], [1])
@@ -86,6 +87,9 @@ def check_current(tools):
     ], [-1, 2, 3, 4, *TARGETS, 5, 6, 7, 8, 9])
     results = [r["result"] for r in replies[:7]]
     assert all(r["resultType"] == "complete" for r in results)
+    for result in results[:2]:
+        assert result["ttlMs"] == 0 and result["cacheScope"] == "private"
+    assert all("ttlMs" not in r and "cacheScope" not in r for r in results[2:])
     assert results[0]["tools"] == tools
     assert [t["name"] for t in tools] == ["language.spec", "target.list", "target.inspect"]
     for tool in tools:

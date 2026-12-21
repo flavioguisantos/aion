@@ -201,6 +201,11 @@ impl Session {
         if modern {
             result["resultType"] = json!("complete");
             result["_meta"] = json!({"io.modelcontextprotocol/serverInfo":info});
+            if matches!(method, "server/discover" | "tools/list") {
+                // Catalogs depend on the subprocess's startup authorization.
+                result["ttlMs"] = json!(0);
+                result["cacheScope"] = json!("private");
+            }
         }
         Some(json!({"jsonrpc":"2.0","id":id,"result":result}))
     }

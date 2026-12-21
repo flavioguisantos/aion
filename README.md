@@ -103,6 +103,21 @@ To share the [workflow report](docs/adr/0041-workflow-report.md), review `aion w
 
 The server reads `workflow.json` once at startup. The completed example returns revision 9 and `workflow_state: "canceled"` in `result.structuredContent`. Restart to see later changes. You can supply `--workspace` and `--workflow` once each in either order. Each flag requires an absolute directory and enables only its own tool. If either [snapshot](docs/adr/0006-mcp-boundary.md#workflow-snapshot) fails validation, the server exits before accepting requests.
 
+#### Verify with the official MCP Python SDK
+
+From the repository root on an isolated Ubuntu 24.04 x86_64 runner with Rust and Python 3.12 with `venv` and `pip`, run this opt-in test. The SDK is installed in a temporary virtual environment. Once the prerequisites and dependencies are available, the test uses only the local executable and temporary fixtures.
+
+```sh
+cargo build --locked -p aion-cli
+mcp_env=$(mktemp -d)
+python3 -m venv "$mcp_env/venv"
+"$mcp_env/venv/bin/python" -I -m pip --isolated --disable-pip-version-check install \
+  --index-url https://pypi.org/simple --only-binary=:all: --require-hashes -r tests/mcp-sdk-requirements.txt
+env -i PATH=/usr/bin:/bin "$mcp_env/venv/bin/python" -I -B tests/mcp_sdk.py target/debug/aion
+```
+
+The check uses the SDK's `auto` discovery and `legacy` handshake over stdio and requires both negotiated revisions to pass. It verifies the default and authorized catalogs and compares the workflow tool output with `aion workflow report`. [SDK protocol modes](https://py.sdk.modelcontextprotocol.io/protocol-versions/) · [Verification scope](docs/adr/0006-mcp-boundary.md#limits-and-verification)
+
 ### Local HTTP server
 
 The example uses x86_64. On [Linux ARM64](docs/adr/0027-linux-server-targets.md), add `--target linux-arm64` to the server creation command, use `linux-arm64` for tests, builds and output paths, and package with `--arch arm64`.
