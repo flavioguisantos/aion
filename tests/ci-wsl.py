@@ -29,6 +29,7 @@ def main():
         for name in ("crates", "templates", "tests", "schemas", "tools"):
             shutil.copytree(root / name, Path(tmp) / name, symlinks=True, ignore=shutil.ignore_patterns("target","__pycache__"))
         shutil.copytree(root / "examples/shared-cart", Path(tmp) / "examples/shared-cart")
+        shutil.copytree(root / "docs/language", Path(tmp) / "docs/language")
         subprocess.run(
             ["pwsh", "-NoProfile", "-File", "tests/ci.ps1"],
             cwd=tmp, env=env, check=True,

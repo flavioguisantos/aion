@@ -2,6 +2,8 @@
 
 [Índice](../README.md) · [Memória](../MEMORIA.md) · Planejamento
 
+A E21 implementa o [adaptador MCP por stdio](../../docs/adr/0006-mcp-boundary.md) e as ferramentas `language.spec`, `target.list` e `target.inspect`, sobre dados incorporados ao binário.
+
 Ferramentas previstas:
 
 | Tool | Finalidade | Permissão |
@@ -9,6 +11,8 @@ Ferramentas previstas:
 | `project.create` | scaffold com tipo e target | escrita no workspace autorizado |
 | `project.inspect` | leitura de manifesto e árvore | leitura |
 | `language.spec` | consultar gramática e contratos | leitura |
+| `target.list` | enumerar alvos experimentais | leitura |
+| `target.inspect` | consultar a descrição de um alvo experimental | leitura |
 | `package.search` | buscar pacote local/registry confiável | leitura/rede autorizada |
 | `package.add` | atualizar manifesto/lockfile | escrita + consentimento para dependências |
 | `compiler.check` | checagem e diagnósticos JSON | execução isolada |

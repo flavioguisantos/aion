@@ -71,6 +71,10 @@ impl Target {
     }
 }
 
+pub(super) fn targets() -> impl Iterator<Item = (&'static str, &'static str)> {
+    TARGETS.iter().map(|t| (t.id, t.triple))
+}
+
 pub(crate) fn from_arch(arch: &str) -> Option<&'static str> {
     TARGETS.iter().find(|t| t.arch == arch).map(|t| t.id)
 }

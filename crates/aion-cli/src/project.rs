@@ -14,6 +14,23 @@ use std::{
 
 type Result<T> = std::result::Result<T, Report>;
 
+/// The experimental build catalog. No host probing or project resolution.
+pub(crate) fn targets() -> impl Iterator<Item = (&'static str, Value)> {
+    let linux = server::targets().map(|(id, triple)| {
+        (id, json!({
+            "schema_version":"1.0", "target_id":id, "target_triple":triple,
+            "host_constraints":[id], "sdk_requirements":["Rust 1.90.0", "GNU linker and sysroot"],
+            "capabilities_supported":["network_listen","worker_store","metrics_listen","pod_ipv4"],
+            "status":"experimental"
+        }))
+    });
+    linux.chain([(release::WASI, json!({
+        "schema_version":"1.0", "target_id":release::WASI, "target_triple":release::WASI,
+        "host_constraints":["linux-x86_64"], "sdk_requirements":["Rust 1.90.0 with wasm32-wasip1", "Node.js"],
+        "capabilities_supported":[], "status":"experimental"
+    }))])
+}
+
 fn invalid(file: &str, code: &str, message: &str) -> Report {
     Report::fail(
         1,
@@ -148,7 +165,7 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
     for t in target_list {
         let t = t.as_str().ok_or_else(bad)?;
         let supported =
-            matches!(t, "linux-x86_64" | "wasm32-wasip1") || (kind != "cli" && t == "linux-arm64");
+            matches!(t, "linux-x86_64" | release::WASI) || (kind != "cli" && t == "linux-arm64");
         if !supported || !targets.insert(t.to_owned()) {
             return Err(bad());
         }

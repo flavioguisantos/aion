@@ -20,6 +20,18 @@ cargo run --locked -p aion-cli -- probe examples/shared-cart --target wasm32-was
 
 The final command evaluates the [linked cart](examples/shared-cart/README.md) with the reference interpreter and prints `375`. The isolated Linux test suite separately compiles and runs both target adapters.
 
+### Read-only MCP server
+
+Configure a local MCP client to launch the built `aion` executable with arguments `["mcp", "serve", "--transport", "stdio"]`. It answers from the binary without opening a project. Use `language.spec` or `target.list` with empty arguments, then call `target.inspect` with an ID from the list, for example `{"target":"linux-arm64"}`.
+
+For a one-request check, run `aion mcp serve --transport stdio` and send this line on stdin. Close stdin to exit.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"target.list","arguments":{}}}
+```
+
+The response includes `linux-x86_64`, `linux-arm64` and `wasm32-wasip1` in `result.structuredContent.targets`. [ADR-0006](docs/adr/0006-mcp-boundary.md) covers the 2025-11-25 handshake, limits and unsupported operations.
+
 ### Local HTTP server
 
 The example uses x86_64. On [Linux ARM64](docs/adr/0027-linux-server-targets.md), add `--target linux-arm64` to the server creation command, use `linux-arm64` for tests, builds and output paths, and package with `--arch arm64`.

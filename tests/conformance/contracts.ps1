@@ -81,6 +81,10 @@ try {
     $target = Get-Content -Raw "$PSScriptRoot/target.json"
     Assert-Contract target $target $true
     Assert-Contract target ($target.Replace('planned','certified')) $false
+    $descriptors = & $Python -I -B "$root/tests/mcp.py" $bin
+    if ($LASTEXITCODE -or $descriptors.Count -ne 3) { throw "MCP stdio tests failed" }
+    foreach ($descriptor in $descriptors) { Assert-Contract target $descriptor $true }
+    Write-Output 'MCP stdio and three experimental target descriptors passed'
     $legacy = & $bin check --syntax-only hello/src/main.aion --json
     if ($LASTEXITCODE) { throw "Legacy syntax failed" }
     Assert-Contract diagnostic $legacy $true

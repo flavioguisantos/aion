@@ -9,6 +9,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+pub(super) const WASI: &str = "wasm32-wasip1";
 pub(super) const SUITE: &str = "release-tests.json";
 const FLAGS: [&str; 6] = [
     "--edition=2024",
@@ -213,7 +214,7 @@ pub(crate) fn run(dir: &Path, target: &str, build: bool) -> Result<Value> {
     }
     let (triple, wasm) = match target {
         "linux-x86_64" => ("x86_64-unknown-linux-gnu", false),
-        "wasm32-wasip1" => ("wasm32-wasip1", true),
+        WASI => (WASI, true),
         _ => return Err(gate("E-TARGET-001", "Unsupported build target")),
     };
     let parent = output_parent(&root, ["out", "cli", target, "release"])?;
