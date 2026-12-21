@@ -2,7 +2,7 @@
 
 Status — Accepted for experimental manual tracking (E26)
 
-[ADR-0038](0038-workflow-pause.md) adds pause and resume. [ADR-0039](0039-workflow-cancel.md) describes cancellation, the current state format and the upgrade path.
+[ADR-0038](0038-workflow-pause.md) adds pause and resume. [ADR-0039](0039-workflow-cancel.md) adds cancellation. [ADR-0040](0040-workflow-artifacts.md) describes artifact references, the current state format and the upgrade path.
 
 ## Decision
 

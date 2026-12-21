@@ -28,3 +28,4 @@
 - [0037 Manual retries for failed workflow roles](0037-workflow-retry.md) — Experimental M5 subset
 - [0038 Pausing and resuming a local workflow](0038-workflow-pause.md) — Experimental M5 subset
 - [0039 Canceling a local workflow](0039-workflow-cancel.md) — Experimental M5 subset
+- [0040 Artifact references for workflow deliverables](0040-workflow-artifacts.md) — Experimental M5 subset

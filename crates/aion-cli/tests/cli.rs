@@ -177,7 +177,7 @@ impl Project {
         let out = self.run(&[&["workflow"][..], args].concat(), status);
         assert!(out.stderr.is_empty());
         let v: Value = serde_json::from_slice(&out.stdout).unwrap();
-        assert_eq!(v["schema_version"], "1.4");
+        assert_eq!(v["schema_version"], "1.5");
         assert_eq!(v["scope"], "workflow.state");
         if status == 0 {
             assert_eq!(out.stdout, fs::read(path).unwrap());
@@ -258,6 +258,7 @@ fn workflow_replays_manual_transitions_and_respects_all_selected_dependencies() 
             let event = &after["history"][revision - 1];
             assert_eq!(event["role"], role);
             assert_eq!(event["to"], to);
+            assert!(event.get("artifacts").is_none());
             if to == "passed" {
                 let plan = init["roles"]
                     .as_array()
@@ -470,9 +471,144 @@ fn workflow_rejects_inconsistent_evidence_and_cutoffs_during_replay() {
     }
 }
 
+#[test]
+fn workflow_orders_sparse_artifacts_independently_of_gate_evidence() {
+    use serde_json::json;
+    let id = "A".repeat(64);
+    let first = format!("1={id}");
+    let mut results = Vec::new();
+    for (a, b) in [(first.as_str(), "3=9.a_B-c"), ("3=9.a_B-c", first.as_str())] {
+        let p = Project::new();
+        p.workflow(&["init", "run"], 0, "");
+        p.transition("analyst", "running", 0, 0, "");
+        let passed = p.workflow(
+            &[
+                "transition",
+                "run",
+                "analyst",
+                "passed",
+                "--revision",
+                "1",
+                "--artifact",
+                a,
+                "--evidence",
+                "2=decisions",
+                "--artifact",
+                b,
+                "--evidence",
+                "1=review",
+            ],
+            0,
+            "",
+        );
+        assert_eq!(
+            passed["history"][1],
+            json!({
+                "revision":2, "role":"analyst", "from":"running", "to":"passed",
+                "evidence":[{"gate":1, "reference":"review"}, {"gate":2, "reference":"decisions"}],
+                "artifacts":[{"deliverable":1, "reference":id}, {"deliverable":3, "reference":"9.a_B-c"}],
+            })
+        );
+        results.push(fs::read(p.0.join("run/workflow.json")).unwrap());
+        assert_eq!(p.workflow(&["status", "run"], 0, ""), passed);
+        let canceled = p.control("cancel", 2, 0, "");
+        assert_eq!(canceled["history"][1], passed["history"][1]);
+        assert_eq!(p.workflow(&["status", "run"], 0, ""), canceled);
+    }
+    assert_eq!(results[0], results[1]);
+}
+
+#[test]
+fn workflow_rejects_invalid_artifacts_and_requires_all_evidence_before_writing() {
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    let stage = p.0.join("run/workflow.tmp");
+    fs::write(&stage, "partial").unwrap();
+    let reject = |extra: &[&str]| {
+        let mut args = vec![
+            "transition",
+            "run",
+            "analyst",
+            "passed",
+            "--revision",
+            "1",
+            "--evidence",
+            "1=a",
+        ];
+        args.extend_from_slice(extra);
+        p.workflow(&args, 2, "E-USAGE-001");
+    };
+    reject(&["--artifact", "2=private-input"]);
+    reject(&["--evidence", "2=b", "--artifact"]);
+    reject(&[
+        "--evidence",
+        "2=b",
+        "--artifact",
+        "1=x",
+        "--artifact",
+        "1=y",
+    ]);
+    for bad in [
+        "0=a",
+        "01=a",
+        "+1=a",
+        "4=a",
+        "18446744073709551616=a",
+        "1",
+        "1=",
+        "1==a",
+        "1=.a",
+        "1=private-input/a",
+        "1=https://host",
+        "1=a b",
+        "1=aé",
+        &format!("1={}", "x".repeat(65)),
+    ] {
+        reject(&["--evidence", "2=b", "--artifact", bad]);
+    }
+    for to in ["running", "blocked", "failed"] {
+        p.workflow(
+            &[
+                "transition",
+                "run",
+                "analyst",
+                to,
+                "--revision",
+                "1",
+                "--artifact",
+                "1=private-input",
+            ],
+            2,
+            "E-USAGE-001",
+        );
+    }
+    for command in ["pause", "resume", "cancel"] {
+        p.workflow(
+            &[command, "run", "--revision", "1", "--artifact", "1=x"],
+            2,
+            "E-USAGE-001",
+        );
+    }
+    p.workflow(
+        &[
+            "retry",
+            "run",
+            "analyst",
+            "--revision",
+            "1",
+            "--artifact",
+            "1=x",
+        ],
+        2,
+        "E-USAGE-001",
+    );
+    assert_eq!(fs::read(stage).unwrap(), b"partial");
+}
+
 fn legacy_workflow(mut snapshot: Value, version: &str) -> Value {
     snapshot["schema_version"] = serde_json::json!(version);
-    if version == "1.3" {
+    if matches!(version, "1.3" | "1.4") {
         return snapshot;
     }
     snapshot.as_object_mut().unwrap().remove("workflow_state");
@@ -496,6 +632,121 @@ fn legacy_workflow(mut snapshot: Value, version: &str) -> Value {
         }
     }
     snapshot
+}
+
+#[test]
+fn workflow_artifacts_upgrade_legacy_passes_only_on_commit_and_respect_controls() {
+    use serde_json::json;
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    p.transition("analyst", "passed", 1, 0, "");
+    let running = p.transition("architect", "running", 2, 0, "");
+    let path = p.0.join("run/workflow.json");
+    let pass = |revision, artifact, status, code| {
+        p.workflow(
+            &[
+                "transition",
+                "run",
+                "architect",
+                "passed",
+                "--revision",
+                revision,
+                "--evidence",
+                "1=review",
+                "--artifact",
+                artifact,
+            ],
+            status,
+            code,
+        )
+    };
+    for version in ["1.0", "1.1", "1.2", "1.3", "1.4"] {
+        let legacy = legacy_workflow(running.clone(), version);
+        let bytes = format!("{legacy}\n").into_bytes();
+        fs::write(&path, &bytes).unwrap();
+        assert_eq!(p.run(&["workflow", "status", "run"], 0).stdout, bytes);
+        pass("2", "2=contract", 1, "E-WORKFLOW-REVISION");
+        pass("3", "3=out-of-range", 2, "E-USAGE-001");
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        let passed = pass("3", "2=contract", 0, "");
+        assert_eq!(
+            passed["evidence_required_from_revision"],
+            if version == "1.0" { 4 } else { 1 }
+        );
+        assert_eq!(
+            &passed["history"].as_array().unwrap()[..3],
+            legacy["history"].as_array().unwrap()
+        );
+        assert_eq!(
+            passed["history"][3]["artifacts"],
+            json!([{"deliverable":2,"reference":"contract"}])
+        );
+        assert_eq!(p.workflow(&["status", "run"], 0, ""), passed);
+    }
+    fs::write(&path, format!("{running}\n")).unwrap();
+    p.control("pause", 3, 0, "");
+    pass("4", "2=contract", 1, "E-WORKFLOW-PAUSED");
+    let canceled = legacy_workflow(p.control("cancel", 4, 0, ""), "1.4");
+    let bytes = format!("{canceled}\n").into_bytes();
+    fs::write(&path, &bytes).unwrap();
+    assert_eq!(p.run(&["workflow", "status", "run"], 0).stdout, bytes);
+    pass("5", "2=contract", 1, "E-WORKFLOW-CANCELED");
+    assert_eq!(fs::read(path).unwrap(), bytes);
+}
+
+#[test]
+fn workflow_replay_rejects_malformed_or_misplaced_artifact_references() {
+    use serde_json::json;
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    let mut good = p.transition("analyst", "passed", 1, 0, "");
+    let a = json!({"deliverable":1, "reference":"cases"});
+    let b = json!({"deliverable":3, "reference":"questions"});
+    good["history"][1]["artifacts"] = json!([a, b]);
+    let path = p.0.join("run/workflow.json");
+    fs::write(&path, format!("{good}\n")).unwrap();
+    let paused = p.control("pause", 2, 0, "");
+    let reject = |bad: Value| {
+        fs::write(&path, format!("{bad}\n")).unwrap();
+        p.workflow(&["status", "run"], 1, "E-WORKFLOW-STATE");
+        p.control("cancel", 2, 1, "E-WORKFLOW-STATE");
+    };
+    for version in ["1.0", "1.1", "1.2", "1.3", "1.4"] {
+        reject(legacy_workflow(good.clone(), version));
+    }
+    for artifacts in [
+        Value::Null,
+        json!([]),
+        a.clone(),
+        json!([a, a]),
+        json!([b, a]),
+        json!([{"deliverable":0, "reference":"cases"}]),
+        json!([{"deliverable":4, "reference":"cases"}]),
+        json!([{"deliverable":"1", "reference":"cases"}]),
+        json!([{"deliverable":1, "reference":"private-input/path"}]),
+        json!([{"deliverable":1, "reference":""}]),
+        json!([{"deliverable":1}]),
+        json!([{"deliverable":1, "reference":"cases", "extra":true}]),
+    ] {
+        let mut bad = good.clone();
+        bad["history"][1]["artifacts"] = artifacts;
+        reject(bad);
+    }
+    for index in [0, 2] {
+        let mut bad = paused.clone();
+        bad["history"][index]["artifacts"] = json!([a]);
+        reject(bad);
+    }
+    let mut bad = paused;
+    bad["history"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("evidence");
+    reject(bad.clone());
+    bad["evidence_required_from_revision"] = json!(3);
+    reject(bad);
 }
 
 #[test]
@@ -917,6 +1168,7 @@ fn workflow_cancel_upgrades_all_legacy_versions_on_commit() {
         ("1.1", &failed, 1),
         ("1.2", &retried, 1),
         ("1.3", &paused, 1),
+        ("1.4", &paused, 1),
     ] {
         let legacy = legacy_workflow(state.clone(), version);
         let revision = legacy["history"].as_array().unwrap().len();

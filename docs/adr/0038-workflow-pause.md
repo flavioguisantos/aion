@@ -2,7 +2,7 @@
 
 Status — Accepted for experimental manual tracking (E27)
 
-[ADR-0039](0039-workflow-cancel.md) adds cancellation from either active or paused workflows and describes the current state format and upgrade path.
+[ADR-0039](0039-workflow-cancel.md) adds cancellation from either active or paused workflows. [ADR-0040](0040-workflow-artifacts.md) describes artifact references, the current state format and the upgrade path.
 
 ## Decision
 

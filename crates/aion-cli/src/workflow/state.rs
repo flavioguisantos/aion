@@ -2,6 +2,7 @@ use super::{Plan, ROLES, Role, select, signal};
 use crate::Report;
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeMap,
     fs::{self, File, Metadata, TryLockError},
     io::{self, Read, Write},
     path::Path,
@@ -10,10 +11,14 @@ use std::{
 const MAX_HISTORY: usize = 256;
 const MAX_BYTES: usize = 65_536;
 const MAX_ATTEMPTS: u8 = 3;
-pub(crate) const SCHEMA: &str = "1.4";
+pub(crate) const SCHEMA: &str = "1.5";
+
+fn supports_cancel(schema: &str) -> bool {
+    matches!(schema, "1.4" | SCHEMA)
+}
 
 fn supports_controls(schema: &str) -> bool {
-    matches!(schema, "1.3" | SCHEMA)
+    schema == "1.3" || supports_cancel(schema)
 }
 
 fn supports_retries(schema: &str) -> bool {
@@ -117,28 +122,68 @@ fn valid_reference(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
-// Store references in gate order regardless of the order of CLI arguments.
-fn parse_evidence<'a>(args: &[&'a str], count: usize) -> Result<Vec<&'a str>, Error> {
-    if args.len() != 2 * count {
-        return Err(Error::Usage);
-    }
-    let mut references = vec![""; count];
-    for pair in args.chunks_exact(2) {
-        let ["--evidence", entry] = pair else {
-            return Err(Error::Usage);
-        };
-        let (gate, id) = entry.split_once('=').ok_or(Error::Usage)?;
-        let n = gate.parse::<usize>().map_err(|_| Error::Usage)?;
-        if !(1..=count).contains(&n)
-            || gate != n.to_string()
-            || !valid_reference(id)
-            || !references[n - 1].is_empty()
-        {
-            return Err(Error::Usage);
+// Both CLI input and replay use one-based plan positions as keys. The maps
+// preserve gaps between deliverables while serializing in canonical order.
+#[derive(Default)]
+struct References<'a> {
+    evidence: BTreeMap<usize, &'a str>,
+    artifacts: BTreeMap<usize, &'a str>,
+}
+
+impl<'a> References<'a> {
+    fn insert(
+        map: &mut BTreeMap<usize, &'a str>,
+        count: usize,
+        n: usize,
+        id: &'a str,
+    ) -> Option<()> {
+        if !(1..=count).contains(&n) || !valid_reference(id) || map.insert(n, id).is_some() {
+            return None;
         }
-        references[n - 1] = id;
+        Some(())
     }
-    Ok(references)
+
+    fn parse(args: &[&'a str], role: &Role) -> Option<Self> {
+        let mut refs = Self::default();
+        for pair in args.chunks(2) {
+            let (map, count, entry) = match pair {
+                ["--evidence", entry] => (&mut refs.evidence, role.gates.len(), entry),
+                ["--artifact", entry] => (&mut refs.artifacts, role.deliverables.len(), entry),
+                _ => return None,
+            };
+            let (index, id) = entry.split_once('=')?;
+            let n = index.parse::<usize>().ok()?;
+            if index != n.to_string() {
+                return None;
+            }
+            Self::insert(map, count, n, id)?;
+        }
+        (refs.evidence.len() == role.gates.len()).then_some(refs)
+    }
+
+    fn replay(event: &'a Value, role: &Role, schema: &str) -> Option<Self> {
+        let mut refs = Self::default();
+        if schema != SCHEMA && event.get("artifacts").is_some() {
+            return None;
+        }
+        for (field, position, map, count) in [
+            ("evidence", "gate", &mut refs.evidence, role.gates.len()),
+            (
+                "artifacts",
+                "deliverable",
+                &mut refs.artifacts,
+                role.deliverables.len(),
+            ),
+        ] {
+            if let Some(items) = event.get(field) {
+                for item in items.as_array()? {
+                    let n = usize::try_from(item[position].as_u64()?).ok()?;
+                    Self::insert(map, count, n, item["reference"].as_str()?)?;
+                }
+            }
+        }
+        Some(refs)
+    }
 }
 
 enum Change<'a> {
@@ -150,7 +195,7 @@ enum Update<'a> {
     Pause,
     Resume,
     Cancel,
-    Role(&'a Role, Change<'a>, Vec<&'a str>),
+    Role(&'a Role, Change<'a>, References<'a>),
 }
 
 #[derive(PartialEq)]
@@ -252,7 +297,7 @@ impl Workflow {
         &mut self,
         role: &Role,
         change: Change<'_>,
-        references: &[&str],
+        refs: &References<'_>,
     ) -> Result<(), Error> {
         let roles = &self.plan.roles;
         let index = roles
@@ -293,17 +338,22 @@ impl Workflow {
                 .evidence_required_from_revision
                 .is_some_and(|start| revision >= start)
         {
-            if references.len() != role.gates.len()
-                || !references.iter().all(|id| valid_reference(id))
-            {
+            if refs.evidence.len() != role.gates.len() {
                 return Err(Error::Invalid);
             }
-            event["evidence"] = references
+            event["evidence"] = refs
+                .evidence
                 .iter()
-                .enumerate()
-                .map(|(i, id)| json!({"gate": i + 1, "reference": id}))
+                .map(|(n, id)| json!({"gate": n, "reference": id}))
                 .collect();
-        } else if !references.is_empty() {
+            if !refs.artifacts.is_empty() {
+                event["artifacts"] = refs
+                    .artifacts
+                    .iter()
+                    .map(|(n, id)| json!({"deliverable": n, "reference": id}))
+                    .collect();
+            }
+        } else if !refs.evidence.is_empty() || !refs.artifacts.is_empty() {
             return Err(Error::Invalid);
         }
         if to == "running" && from != "blocked" {
@@ -339,7 +389,7 @@ impl Workflow {
         let schema = raw["schema_version"].as_str().ok_or(Error::Invalid)?;
         state.evidence_required_from_revision = match schema {
             "1.0" => None,
-            "1.1" | "1.2" | "1.3" | SCHEMA => {
+            "1.1" | "1.2" | "1.3" | "1.4" | SCHEMA => {
                 let start = raw["evidence_required_from_revision"]
                     .as_u64()
                     .ok_or(Error::Invalid)?;
@@ -362,7 +412,7 @@ impl Workflow {
                 let update = match control.as_str() {
                     Some("pause") => Update::Pause,
                     Some("resume") => Update::Resume,
-                    Some("cancel") if schema == SCHEMA => Update::Cancel,
+                    Some("cancel") if supports_cancel(schema) => Update::Cancel,
                     _ => return Err(Error::Invalid),
                 };
                 state.apply(update).map_err(|_| Error::Invalid)?;
@@ -382,14 +432,8 @@ impl Workflow {
             } else {
                 Change::Transition(to)
             };
-            // Rebuild gate numbers from position. The byte comparison below
-            // rejects missing, repeated, out-of-order and unexpected fields.
-            let mut references = Vec::new();
-            if let Some(evidence) = event.get("evidence") {
-                for item in evidence.as_array().ok_or(Error::Invalid)? {
-                    references.push(item["reference"].as_str().ok_or(Error::Invalid)?);
-                }
-            }
+            // The byte comparison below also checks order and exact field shape.
+            let references = References::replay(event, role, schema).ok_or(Error::Invalid)?;
             state
                 .apply(Update::Role(role, change, references))
                 .map_err(|_| Error::Invalid)?;
@@ -488,15 +532,19 @@ fn execute(args: &[&str]) -> Result<Value, Error> {
         ("pause", ["--revision", n]) => Some((Update::Pause, n)),
         ("resume", ["--revision", n]) => Some((Update::Resume, n)),
         ("cancel", ["--revision", n]) => Some((Update::Cancel, n)),
-        ("retry", [role, "--revision", n]) => {
-            Some((Update::Role(find_role(role)?, Change::Retry, vec![]), n))
-        }
+        ("retry", [role, "--revision", n]) => Some((
+            Update::Role(find_role(role)?, Change::Retry, References::default()),
+            n,
+        )),
         ("transition", [role, to, "--revision", n, args @ ..])
             if matches!(*to, "running" | "blocked" | "failed" | "passed") =>
         {
             let role = find_role(role)?;
-            let count = if *to == "passed" { role.gates.len() } else { 0 };
-            let refs = parse_evidence(args, count)?;
+            let refs = match *to {
+                "passed" => References::parse(args, role).ok_or(Error::Usage)?,
+                _ if args.is_empty() => References::default(),
+                _ => return Err(Error::Usage),
+            };
             Some((Update::Role(role, Change::Transition(to), refs), n))
         }
         _ => return Err(Error::Usage),

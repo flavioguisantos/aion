@@ -437,3 +437,15 @@ Os 13 comandos do README passaram até o estado `canceled` na revisão 9. O exec
 ## Registro 49 · 2026-12-21 · Codex · Fechamento E28
 
 [CI de 2a0b516](https://github.com/flavioguisantos/aion/actions/runs/50865638874) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. O cancelamento encerra as gravações do fluxo local e conserva o histórico para leitura. Processos e agentes seguem sob controle do operador. M5 parcial. Próxima ação, delimitar o registro local de referências às entregas e aos artefatos de cada papel conforme §27.2.
+
+## Registro 50 · 2026-12-21 · Codex · E29
+
+Conferidos memória 96, controle, §§0/15/27, ADR-0036 e D13. E29 aberta e delegada ao GPT-6.3 Astra com esforço alto (`high`) para registrar referências de artefatos associadas às entregas planejadas, validar o replay e preservar a compatibilidade com os formatos anteriores. O escopo cobre o registro local na aprovação de um papel.
+
+Definido `--artifact` como referência opcional por índice de entrega na transição para `passed`, mantendo as evidências obrigatórias dos gates. O estado 1.5 registra os identificadores no evento de aprovação. Preparados estados reais 1.0 a 1.4, incluindo um cancelado. `git ls-remote` confirmou f447937 em origin/main e a API pública confirmou a [CI de fechamento da E28](https://github.com/flavioguisantos/aion/actions/runs/50866685979).
+
+Confirmada a execução do GPT-6.3 Astra com esforço alto. Revisados o despacho e o replay da CLI, os testes de associação, a cobertura de gates e o plano §27.2. Passaram 28 testes focados de workflow. `tests/ci.ps1` com Python 3.13 e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, contratos e respectivamente 77 e 80 testes Rust. A suíte Windows rodou com autorização para o hard link do teste MCP. O cache incremental usou cópias.
+
+Estados reais 1.0 a 1.4 mantiveram os bytes em `status` e os históricos anteriores na migração para 1.5. A aprovação gravou a associação entre a entrega e o artefato mantendo as evidências dos gates. O estado 1.4 cancelado permaneceu legível e recusou a escrita. Em doze aprovações concorrentes na mesma revisão, apenas uma gravou e suas referências de artefato e evidência foram mantidas juntas. ARM64, Docker e kind ficam para a CI remota.
+
+Revisados o README e as ADRs 0035–0040. Os 13 comandos do README passaram no Windows com a referência preservada no cancelamento da revisão 9. O executor confirmou 49 ligações na documentação e repetiu os testes focados com o cache incremental desativado após os avisos de cópia.

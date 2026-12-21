@@ -2,6 +2,8 @@
 
 Status — Accepted for experimental manual tracking (E28)
 
+[ADR-0040](0040-workflow-artifacts.md) describes artifact references, the current state format and the upgrade path.
+
 ## Decision
 
 `aion workflow cancel DIR --revision N` ends manual tracking for an `active` or `paused` workflow. Use the current revision from `aion workflow status DIR`. A paused workflow can be canceled directly. Use [pause](0038-workflow-pause.md) if you expect to resume later.

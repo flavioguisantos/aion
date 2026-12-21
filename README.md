@@ -34,11 +34,13 @@ Record progress in a new directory under a trusted local parent. Use the current
 ```sh
 aion workflow init my-workflow --public-docs
 aion workflow transition my-workflow analyst running --revision 0
-aion workflow transition my-workflow analyst passed --revision 1 --evidence 1=acceptance-review --evidence 2=decisions-log
+aion workflow transition my-workflow analyst passed --revision 1 --evidence 1=acceptance-review --evidence 2=decisions-log --artifact 2=criteria-v1
 aion workflow status my-workflow
 ```
 
 Mark a role `passed` after reviewing its gates. Supply one evidence ID for each item in the role's `gates` array, numbered from 1. In the example, the analyst records references for reviewing the acceptance criteria and resolving critical questions. The CLI stores the IDs and checks their coverage. The operator reviews the underlying evidence. [Gate evidence contract](docs/adr/0036-workflow-evidence.md)
+
+You can also link an artifact to any planned deliverable when marking a role `passed`. In this example, `--artifact 2=criteria-v1` links `criteria-v1` to the analyst's second deliverable, “Acceptance criteria”. Count from 1 in the role's `deliverables` array. Each deliverable accepts one optional ID. The CLI records these IDs in the history without opening files or contacting external services. [Artifact references and older workflows](docs/adr/0040-workflow-artifacts.md)
 
 If a role fails, review the failure and use `retry` to record another attempt. Continuing the example above, the architect fails the first review and passes the second.
 
@@ -59,7 +61,7 @@ aion workflow status my-workflow
 aion workflow resume my-workflow --revision 7
 ```
 
-The workflow is now `active` at revision 8. Pausing and resuming preserve all role states, attempts and evidence. [Pause and resume contract](docs/adr/0038-workflow-pause.md)
+The workflow is now `active` at revision 8. Pausing and resuming preserve all role states, attempts, evidence and artifact references. [Pause and resume contract](docs/adr/0038-workflow-pause.md)
 
 To end tracking permanently, cancel the workflow at its current revision. You can also cancel directly while paused.
 
@@ -68,7 +70,7 @@ aion workflow cancel my-workflow --revision 8
 aion workflow status my-workflow
 ```
 
-The example ends at revision 9 with `workflow_state` set to `canceled`. Only `status` remains available. It shows the complete history and the last recorded state of each role. These controls leave processes and agents untouched. Start new work in a new directory. [Cancellation and older workflows](docs/adr/0039-workflow-cancel.md)
+The example ends at revision 9 with `workflow_state` set to `canceled`. Only `status` remains available. It shows the complete history and the last recorded state of each role. These controls leave processes and agents untouched. Start new work in a new directory. [Cancellation contract](docs/adr/0039-workflow-cancel.md)
 
 ### Read-only MCP server
 
