@@ -34,11 +34,11 @@ Record progress in a new directory under a trusted local parent. Use the current
 ```sh
 aion workflow init my-workflow --public-docs
 aion workflow transition my-workflow analyst running --revision 0
-aion workflow transition my-workflow analyst passed --revision 1
+aion workflow transition my-workflow analyst passed --revision 1 --evidence 1=acceptance-review --evidence 2=decisions-log
 aion workflow status my-workflow
 ```
 
-Mark a role `passed` after reviewing its gate. Each transition records an operator decision. [State and transition contract](docs/adr/0035-workflow-state.md)
+Mark a role `passed` after reviewing its gates. Supply one evidence ID for each item in the role's `gates` array, numbered from 1. In the example, the analyst records references for reviewing the acceptance criteria and resolving critical questions. The CLI stores the IDs and checks their coverage. The operator reviews the underlying evidence. [Gate evidence contract](docs/adr/0036-workflow-evidence.md)
 
 ### Read-only MCP server
 

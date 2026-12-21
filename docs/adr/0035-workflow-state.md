@@ -2,6 +2,8 @@
 
 Status — Accepted for experimental manual tracking (E24)
 
+[ADR-0036](0036-workflow-evidence.md) applies to current commands. This record describes the original version 1.0 state and transition contract.
+
 ## Decision
 
 `aion workflow init DIR [--ui] [--database] [--infrastructure] [--public-docs]` creates a workflow in a new directory under an existing trusted local parent. It uses the [E23 plan](0034-workflow-plan.md). The selected roles start at `pending`. The other roles are `skipped`, and the role selection remains fixed for that workflow.

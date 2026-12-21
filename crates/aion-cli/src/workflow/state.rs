@@ -1,4 +1,4 @@
-use super::{Plan, ROLES, select, signal};
+use super::{Plan, ROLES, Role, select, signal};
 use crate::Report;
 use serde_json::{Value, json};
 use std::{
@@ -9,6 +9,7 @@ use std::{
 
 const MAX_HISTORY: usize = 256;
 const MAX_BYTES: usize = 65_536;
+pub(crate) const SCHEMA: &str = "1.1";
 
 enum Error {
     Usage,
@@ -71,9 +72,43 @@ impl From<io::Error> for Error {
     }
 }
 
+fn valid_reference(id: &str) -> bool {
+    id.len() <= 64
+        && id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+// Store references in gate order regardless of the order of CLI arguments.
+fn parse_evidence<'a>(args: &[&'a str], count: usize) -> Result<Vec<&'a str>, Error> {
+    if args.len() != 2 * count {
+        return Err(Error::Usage);
+    }
+    let mut references = vec![""; count];
+    for pair in args.chunks_exact(2) {
+        let ["--evidence", entry] = pair else {
+            return Err(Error::Usage);
+        };
+        let (gate, id) = entry.split_once('=').ok_or(Error::Usage)?;
+        let n = gate.parse::<usize>().map_err(|_| Error::Usage)?;
+        if !(1..=count).contains(&n)
+            || gate != n.to_string()
+            || !valid_reference(id)
+            || !references[n - 1].is_empty()
+        {
+            return Err(Error::Usage);
+        }
+        references[n - 1] = id;
+    }
+    Ok(references)
+}
+
 struct Workflow {
     plan: Plan,
     history: Vec<Value>,
+    // None only while reading an unmodified 1.0 snapshot.
+    evidence_required_from_revision: Option<usize>,
 }
 
 impl Workflow {
@@ -89,11 +124,12 @@ impl Workflow {
         Ok(Self {
             plan,
             history: Vec::new(),
+            evidence_required_from_revision: Some(1),
         })
     }
 
     fn snapshot(&self) -> Value {
-        json!({
+        let mut snapshot = json!({
             "schema_version": "1.0",
             "scope": "workflow.state",
             "manual_only": true,
@@ -102,17 +138,22 @@ impl Workflow {
             "roles": self.plan.roles,
             "revision": self.history.len(),
             "history": self.history,
-        })
+        });
+        if let Some(start) = self.evidence_required_from_revision {
+            snapshot["schema_version"] = json!(SCHEMA);
+            snapshot["evidence_required_from_revision"] = json!(start);
+        }
+        snapshot
     }
 
-    fn apply(&mut self, role: &str, to: &str) -> Result<(), Error> {
+    fn apply(&mut self, role: &Role, to: &str, references: &[&str]) -> Result<(), Error> {
         if self.history.len() >= MAX_HISTORY {
             return Err(Error::Limit);
         }
         let roles = &self.plan.roles;
         let index = roles
             .iter()
-            .position(|r| r["role"] == role)
+            .position(|r| r["role"] == role.id)
             .ok_or(Error::Transition)?;
         let from = roles[index]["state"].as_str().ok_or(Error::Invalid)?;
         match (from, to) {
@@ -131,12 +172,32 @@ impl Workflow {
             ("blocked", "running") | ("running", "blocked" | "failed" | "passed") => {}
             _ => return Err(Error::Transition),
         }
-        self.history.push(json!({
-            "revision": self.history.len() + 1,
-            "role": role,
+        let revision = self.history.len() + 1;
+        let mut event = json!({
+            "revision": revision,
+            "role": role.id,
             "from": from,
             "to": to,
-        }));
+        });
+        if to == "passed"
+            && self
+                .evidence_required_from_revision
+                .is_some_and(|start| revision >= start)
+        {
+            if references.len() != role.gates.len()
+                || !references.iter().all(|id| valid_reference(id))
+            {
+                return Err(Error::Invalid);
+            }
+            event["evidence"] = references
+                .iter()
+                .enumerate()
+                .map(|(i, id)| json!({"gate": i + 1, "reference": id}))
+                .collect();
+        } else if !references.is_empty() {
+            return Err(Error::Invalid);
+        }
+        self.history.push(event);
         self.plan.roles[index]["state"] = json!(to);
         Ok(())
     }
@@ -163,10 +224,36 @@ impl Workflow {
             .filter(|flag| raw["signals"][signal(flag)] == true)
             .collect();
         let mut state = Self::new(&flags)?;
+        state.evidence_required_from_revision = match raw["schema_version"].as_str() {
+            Some("1.0") => None,
+            Some(SCHEMA) => {
+                let start = raw["evidence_required_from_revision"]
+                    .as_u64()
+                    .ok_or(Error::Invalid)?;
+                if !(1..=events.len().max(1) as u64).contains(&start) {
+                    return Err(Error::Invalid);
+                }
+                Some(start as usize)
+            }
+            _ => return Err(Error::Invalid),
+        };
         for event in events {
-            let role = event["role"].as_str().ok_or(Error::Invalid)?;
+            let role = ROLES
+                .iter()
+                .find(|r| event["role"] == r.id)
+                .ok_or(Error::Invalid)?;
             let to = event["to"].as_str().ok_or(Error::Invalid)?;
-            state.apply(role, to).map_err(|_| Error::Invalid)?;
+            // Rebuild gate numbers from position. The byte comparison below
+            // rejects missing, repeated, out-of-order and unexpected fields.
+            let mut references = Vec::new();
+            if let Some(evidence) = event.get("evidence") {
+                for item in evidence.as_array().ok_or(Error::Invalid)? {
+                    references.push(item["reference"].as_str().ok_or(Error::Invalid)?);
+                }
+            }
+            state
+                .apply(role, to, &references)
+                .map_err(|_| Error::Invalid)?;
         }
         if bytes != format!("{}\n", state.snapshot()).as_bytes() {
             return Err(Error::Invalid);
@@ -257,15 +344,16 @@ fn execute(args: &[&str]) -> Result<Value, Error> {
     }
     let change = match (*command, rest) {
         ("status", []) => None,
-        ("transition", [role, to, "--revision", n])
-            if ROLES.iter().any(|r| r.id == *role)
-                && matches!(*to, "running" | "blocked" | "failed" | "passed") =>
+        ("transition", [role, to, "--revision", n, args @ ..])
+            if matches!(*to, "running" | "blocked" | "failed" | "passed") =>
         {
+            let role = ROLES.iter().find(|r| r.id == *role).ok_or(Error::Usage)?;
             let revision = n.parse::<usize>().map_err(|_| Error::Usage)?;
             if revision > MAX_HISTORY || revision.to_string() != *n {
                 return Err(Error::Usage);
             }
-            Some((*role, *to, revision))
+            let count = if *to == "passed" { role.gates.len() } else { 0 };
+            Some((role, *to, revision, parse_evidence(args, count)?))
         }
         _ => return Err(Error::Usage),
     };
@@ -274,7 +362,7 @@ fn execute(args: &[&str]) -> Result<Value, Error> {
         return Err(Error::Io);
     }
     let path = dir.join("workflow.json");
-    let Some((role, to, revision)) = change else {
+    let Some((role, to, revision, references)) = change else {
         return Ok(Workflow::load(&path)?.snapshot());
     };
     let _lock = writer_lock(dir, false)?;
@@ -282,7 +370,10 @@ fn execute(args: &[&str]) -> Result<Value, Error> {
     if state.history.len() != revision {
         return Err(Error::Revision);
     }
-    state.apply(role, to)?;
+    state
+        .evidence_required_from_revision
+        .get_or_insert(revision + 1);
+    state.apply(role, to, &references)?;
     publish(dir, state)
 }
 

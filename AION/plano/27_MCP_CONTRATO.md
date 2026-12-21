@@ -19,7 +19,9 @@ E22 acrescenta `project.inspect` sem argumentos. `aion mcp serve --transport std
 
 A E23 implementa a seleção por escopo declarado com `aion workflow plan`. A CLI emite os nove pareceres de seleção, as dependências, entregas e gates em JSON. [Contrato E23](../../docs/adr/0034-workflow-plan.md)
 
-A E24 acrescenta estado local persistente e histórico de transições manuais por papel. O fluxo começa com o plano da E23 e exige que as dependências tenham passado antes de iniciar um papel. A execução de agentes, as aprovações e a validação de evidências continuam pendentes. [Contrato E24](../../docs/adr/0035-workflow-state.md)
+A E24 acrescenta estado local persistente e histórico de transições manuais por papel. O fluxo começa com o plano da E23 e exige que as dependências tenham passado antes de iniciar um papel. [Contrato E24](../../docs/adr/0035-workflow-state.md)
+
+A E25 exige uma referência local para cada gate ao marcar um papel como `passed`. A CLI valida a cobertura dos gates e preserva o histórico anterior. O operador revisa as evidências e as aprovações de ações externas permanecem fora desse fluxo. [Contrato E25](../../docs/adr/0036-workflow-evidence.md)
 
 Antes de executar, mapear requisitos, produtos, destinos, arquivos afetados e riscos aos papéis da seção 8. Registrar no fluxo os papéis selecionados e dispensados, motivos, dependências, entregas, permissões e orçamento. Reavaliar a seleção ao mudar o escopo. Enviar a cada agente apenas os artefatos necessários.
 

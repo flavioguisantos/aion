@@ -369,3 +369,13 @@ Confirmada a execução de GPT-6.3 Astra com esforço alto. Revisados despacho, 
 ## Registro 41 · 2026-12-21 · Codex · Fechamento E24
 
 [CI de 3bbbe87](https://github.com/flavioguisantos/aion/actions/runs/50807908972) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. A CLI valida o histórico e a ordem das transições manuais. As declarações de atendimento aos gates são registradas pelo operador. M5 parcial. Próxima ação, delimitar o registro local de evidências dos gates conforme §27.2.
+
+## Registro 42 · 2026-12-21 · Codex · E25
+
+Conferidos memória 76, controle, §§0/15/27, D13 e ADR-0035. `git ls-remote` confirmou 3231906 em origin/main. E25 aberta no controle e delegada ao GPT-6.3 Astra com esforço alto (`high`) para exigir referências de evidência nas novas aprovações de papéis, validar o replay e manter os históricos da E24. O operador informa identificadores locais e a CLI grava a associação com os gates.
+
+A ADR-0036 define a versão 1.1, um identificador por gate e a revisão de início da exigência. O comando `status` mantém o estado 1.0 até a primeira gravação bem-sucedida. Preparado um fluxo 1.0 com aprovação usando o binário real da E24 para validar a migração separadamente dos testes automatizados.
+
+A [CI do fechamento E24](https://github.com/flavioguisantos/aion/actions/runs/50808837055) passou. Confirmada a execução de GPT-6.3 Astra com esforço alto. Revisados o parser de argumentos, o replay, a regra de versão, as regressões CLI e os exemplos. Quatorze testes focados passaram no Windows, incluindo quatro novos. `tests/ci.ps1` com Python 3.13 e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, 62 e 65 testes Rust respectivamente, e contratos existentes.
+
+O binário E25 retornou os mesmos bytes do estado gerado pela E24 em `status`, recusou o comando sem evidência e manteve os eventos antigos ao gravar a primeira transição 1.1. Passaram a próxima aprovação com referência, a releitura e o exemplo do README. O programa verifica formato e cobertura, e a revisão do conteúdo cabe ao operador. ARM64, Docker e kind ficam para a CI.
