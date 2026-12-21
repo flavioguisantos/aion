@@ -1,8 +1,10 @@
 //! Local workspace resolution. No registry, scripts, or code execution.
+mod inspect;
 pub(super) mod release;
 pub(super) mod server;
 use super::{LIMIT, Report, diagnostic};
 use aion_syntax::{check_with_dependencies, m1};
+pub(super) use inspect::snapshot;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -84,6 +86,16 @@ enum Profile {
     Std,
 }
 
+struct Manifest {
+    server: Option<server::Config>,
+    profile: Profile,
+    kind: &'static str,
+    name: String,
+    targets: BTreeSet<String>,
+    deps: BTreeSet<String>,
+    entry: &'static str,
+}
+
 struct Package {
     server: Option<server::Config>,
     profile: Profile,
@@ -96,14 +108,11 @@ struct Package {
     record: Value,
 }
 
-fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
-    let prefix = dependency
-        .map(|n| format!("packages/{n}/"))
-        .unwrap_or_default();
-    let file = format!("{prefix}aion.toml");
-    let raw = read(root, &file, 65536)?;
-    let bad = || invalid(&file, "E-MANIFEST-001", "Invalid local package manifest");
-    let mut doc: Value = toml::from_str(&raw).map_err(|_| bad())?;
+const MANIFEST_LIMIT: u64 = 65_536;
+
+fn parse_manifest(raw: &str, file: &str, dependency: Option<&str>) -> Result<Manifest> {
+    let bad = || invalid(file, "E-MANIFEST-001", "Invalid local package manifest");
+    let mut doc: Value = toml::from_str(raw).map_err(|_| bad())?;
     let table = doc.as_object_mut().ok_or_else(bad)?;
     let deps = table.remove("dependencies").unwrap_or_else(|| json!({}));
     let deps = deps.as_object().ok_or_else(bad)?;
@@ -152,10 +161,10 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
     if !super::valid_name(name) || dependency.is_some_and(|n| n != name) {
         return Err(bad());
     }
-    let kind = doc["project"]["kind"].as_str().ok_or_else(bad)?;
-    let entry = match kind {
-        "cli" | "server" if dependency.is_none() => "src/main.aion",
-        "lib" => "src/lib.aion",
+    let (kind, entry) = match doc["project"]["kind"].as_str() {
+        Some("cli") if dependency.is_none() => ("cli", "src/main.aion"),
+        Some("server") if dependency.is_none() => ("server", "src/main.aion"),
+        Some("lib") => ("lib", "src/lib.aion"),
         _ => return Err(bad()),
     };
     let target_list = doc["products"][kind]["targets"]
@@ -177,17 +186,42 @@ fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
     {
         return Err(bad());
     }
+    Ok(Manifest {
+        server,
+        profile,
+        kind,
+        name: name.into(),
+        targets,
+        deps: deps.keys().cloned().collect(),
+        entry,
+    })
+}
+
+fn load(root: &Path, dependency: Option<&str>) -> Result<Package> {
+    let prefix = dependency
+        .map(|n| format!("packages/{n}/"))
+        .unwrap_or_default();
+    let file = format!("{prefix}aion.toml");
+    let raw = read(root, &file, MANIFEST_LIMIT)?;
+    let Manifest {
+        server,
+        profile,
+        kind,
+        name,
+        targets,
+        deps,
+        entry,
+    } = parse_manifest(&raw, &file, dependency)?;
     let entry = format!("{prefix}{entry}");
     let source = read(root, &entry, LIMIT)?;
     let hash = |s: &str| format!("{:x}", Sha256::digest(s.as_bytes()));
-    let deps: BTreeSet<String> = deps.keys().cloned().collect();
     let record = json!({"name":name,"version":"0.1.0","manifest":file,"entry":entry,
         "targets":targets,"dependencies":deps,"manifest_sha256":hash(&raw),"source_sha256":hash(&source)});
     Ok(Package {
         server,
         profile,
         cli: kind == "cli",
-        name: name.into(),
+        name,
         targets,
         deps,
         entry,

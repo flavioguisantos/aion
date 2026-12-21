@@ -32,6 +32,14 @@ For a one-request check, run `aion mcp serve --transport stdio` and send this li
 
 The response includes `linux-x86_64`, `linux-arm64` and `wasm32-wasip1` in `result.structuredContent.targets`. [ADR-0006](docs/adr/0006-mcp-boundary.md) covers the 2025-11-25 handshake, limits and unsupported operations.
 
+To share one reviewed project's manifest summary on Windows or Linux, append `--workspace` and the absolute path to its local directory at startup. From the repository root, run `aion mcp serve --transport stdio --workspace "$PWD/tests/projects/cart"` and send this line.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"project.inspect","arguments":{}}}
+```
+
+The result includes `name: "cart"`, `entry: "src/main.aion"` and `dependencies: ["pricing"]`. These are declarations in `aion.toml`. The server reads only the manifest at startup, skips sources and dependency resolution, and rejects path arguments. Restart to refresh it. Use a stable local directory without links or mapped drives. [Workspace requirements](docs/adr/0006-mcp-boundary.md#workspace-snapshot) apply.
+
 ### Local HTTP server
 
 The example uses x86_64. On [Linux ARM64](docs/adr/0027-linux-server-targets.md), add `--target linux-arm64` to the server creation command, use `linux-arm64` for tests, builds and output paths, and package with `--arch arm64`.

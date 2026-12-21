@@ -6,6 +6,8 @@
 
 E21 implementa o [recorte de leitura por stdio](../../docs/adr/0006-mcp-boundary.md), com suporte às revisões 2025-11-25 e 2026-07-28 e limites de tamanho e frequência.
 
+E22 acrescenta `project.inspect` sem argumentos. `aion mcp serve --transport stdio --workspace <diretório-absoluto>` autoriza a leitura de `aion.toml` na inicialização. A ferramenta retorna um retrato do manifesto por sessão e resume o layout declarado. O operador reinicia o processo para atualizar o retrato. A [ADR-0006](../../docs/adr/0006-mcp-boundary.md) define a superfície e os limites de acesso.
+
 - Core engine sem LLM; CLI, SDK e MCP usam os mesmos serviços.
 - Transporte MCP stdio primeiro; HTTP remoto apenas com autenticação, autorização, rate limit, isolamento e auditoria.
 - Tools propostas: `project.create`, `project.inspect`, `language.spec`, `requirements.validate`, `target.list`, `target.inspect`, `package.search`, `package.add`, `compiler.check`, `compiler.build`, `test.run`, `security.audit`, `artifact.package`, `release.report`.

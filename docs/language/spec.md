@@ -103,7 +103,7 @@ Use UTF-8 without BOM. Tokens use maximal matches. The words `module`, `pub`, `f
 
 ## CLI
 
-- `aion mcp serve --transport stdio` serves the [read-only MCP catalog](../adr/0006-mcp-boundary.md). Each UTF-8 line carries one JSON-RPC 2.0 message. Only `language.spec`, `target.list` and `target.inspect` are available. They use data bundled at build time. Close stdin for a successful exit. Invalid CLI arguments return 2 and transport I/O failures return 3.
+- `aion mcp serve --transport stdio` serves the [read-only MCP catalog](../adr/0006-mcp-boundary.md). Each UTF-8 line carries one JSON-RPC 2.0 message. The default tools `language.spec`, `target.list` and `target.inspect` use data bundled at build time. On Windows and Linux, appending `--workspace ABSOLUTE_DIRECTORY` authorizes a startup snapshot of the local project's `aion.toml` for `project.inspect`. It accepts no arguments. Close stdin for a successful exit. Invalid CLI arguments return 2. Workspace inspection and transport failures return 3.
 
 - `aion probe FILE emit-resource` prints a checked Rust module for a trusted host. It accepts one import-free, effect-free AION file up to 32 KiB and 64 functions. Recursion and call graphs exceeding 4096 invocations per entry, counting both branches, produce E-RESOURCE-001. The host provides `aion::Resource<T>`. Public functions become `aion::aion_NAME<T>` returning Rust Result values. The command emits no code on validation failure. It does not run a compiler or program.
 

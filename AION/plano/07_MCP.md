@@ -4,12 +4,14 @@
 
 A E21 implementa o [adaptador MCP por stdio](../../docs/adr/0006-mcp-boundary.md) e as ferramentas `language.spec`, `target.list` e `target.inspect`, sobre dados incorporados ao binário.
 
+A E22 inclui `project.inspect` quando o operador autoriza um diretório de projeto com `--workspace`. A ferramenta retorna metadados e o layout declarado em `aion.toml`, lido na inicialização. A listagem da árvore física permanece no planejamento.
+
 Ferramentas previstas:
 
 | Tool | Finalidade | Permissão |
 |---|---|---|
 | `project.create` | scaffold com tipo e target | escrita no workspace autorizado |
-| `project.inspect` | leitura de manifesto e árvore | leitura |
+| `project.inspect` | inspeção do manifesto e do layout declarado na E22, listagem da árvore prevista | leitura no workspace autorizado |
 | `language.spec` | consultar gramática e contratos | leitura |
 | `target.list` | enumerar alvos experimentais | leitura |
 | `target.inspect` | consultar a descrição de um alvo experimental | leitura |

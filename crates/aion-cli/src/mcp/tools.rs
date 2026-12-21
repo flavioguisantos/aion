@@ -5,12 +5,12 @@ use serde_json::{Value, json};
 const SPEC: &str = include_str!("../../../../docs/language/spec.md");
 const TARGET_SCHEMA: &str = include_str!("../../../../schemas/target.schema.json");
 
-pub(super) fn list() -> Value {
+pub(super) fn list(with_project: bool) -> Value {
     let ids: Vec<_> = project::targets().map(|(id, _)| id).collect();
     let annotations = json!({"readOnlyHint":true, "openWorldHint":false});
     let empty = json!({"type":"object","properties":{},"additionalProperties":false});
     let descriptor: Value = serde_json::from_str(TARGET_SCHEMA).expect("bundled target schema");
-    json!([
+    let mut tools = json!([
         {
             "name":"language.spec",
             "description":"Read the AION language and CLI specification bundled with this binary as Markdown.",
@@ -34,7 +34,31 @@ pub(super) fn list() -> Value {
             },
             "annotations":annotations, "outputSchema":descriptor
         }
-    ])
+    ]);
+    if with_project {
+        tools.as_array_mut().unwrap().push(json!({
+            "name":"project.inspect",
+            "description":"Read validated project metadata and declared layout captured at startup. Files and dependencies are not resolved.",
+            "inputSchema":empty, "annotations":annotations,
+            "outputSchema":{
+                "type":"object","additionalProperties":false,
+                "required":["schema_version","name","version","edition","kind","profile","entry","targets","dependencies"],
+                "properties":{
+                    "schema_version":{"const":"1.0"},
+                    "name":{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_-]{0,63}$"},
+                    "version":{"const":"0.1.0"},
+                    "edition":{"const":"v0"},
+                    "kind":{"enum":["cli","lib","server"]},
+                    "profile":{"enum":["core","alloc","std"]},
+                    "entry":{"enum":["src/main.aion","src/lib.aion"]},
+                    "targets":{"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":ids}},
+                    "dependencies":{"type":"array","maxItems":63,"uniqueItems":true,
+                        "items":{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_]{0,63}$"}}
+                }
+            }
+        }));
+    }
+    tools
 }
 
 fn text(message: &str, failed: bool) -> Value {
@@ -47,7 +71,7 @@ fn structured(data: Value) -> Value {
     result
 }
 
-pub(super) fn call(params: &Value) -> Result<Value, &'static str> {
+pub(super) fn call(params: &Value, snapshot: Option<&Value>) -> Result<Value, &'static str> {
     let empty = json!({});
     let args = params
         .get("arguments")
@@ -55,6 +79,13 @@ pub(super) fn call(params: &Value) -> Result<Value, &'static str> {
         .as_object()
         .ok_or("Expected arguments object")?;
     match params["name"].as_str().ok_or("Expected tool name")? {
+        "project.inspect" => {
+            let data = snapshot.ok_or("Unknown tool")?;
+            if !args.is_empty() {
+                return Ok(text("This tool accepts no arguments", true));
+            }
+            Ok(structured(data.clone()))
+        }
         "language.spec" | "target.list" if !args.is_empty() => {
             Ok(text("This tool accepts no arguments", true))
         }

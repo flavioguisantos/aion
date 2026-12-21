@@ -15,8 +15,11 @@ const CAPS: &str = "io.modelcontextprotocol/clientCapabilities";
 const CLIENT: &str = "io.modelcontextprotocol/clientInfo";
 const FRAME_LIMIT: usize = 65536;
 
-pub(super) fn serve() -> io::Result<()> {
-    let mut session = Session::default();
+pub(super) fn serve(snapshot: Option<Value>) -> io::Result<()> {
+    let mut session = Session {
+        snapshot,
+        ..Session::default()
+    };
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     let mut frame = Vec::new();
@@ -72,6 +75,7 @@ enum LegacyState {
 
 #[derive(Default)]
 struct Session {
+    snapshot: Option<Value>,
     legacy: LegacyState,
     calls: Option<(Instant, u8)>,
 }
@@ -168,7 +172,9 @@ impl Session {
                     "Provide MCP request metadata or complete initialization",
                 ));
             }
-            "tools/list" if params.get("cursor").is_none() => json!({"tools":tools::list()}),
+            "tools/list" if params.get("cursor").is_none() => {
+                json!({"tools":tools::list(self.snapshot.is_some())})
+            }
             "tools/list" => return invalid(),
             "tools/call" => {
                 if !self.allow_call(Instant::now()) {
@@ -178,7 +184,7 @@ impl Session {
                         "Tool call limit reached. Retry in one second",
                     ));
                 }
-                match tools::call(params) {
+                match tools::call(params, self.snapshot.as_ref()) {
                     Ok(result) => result,
                     Err(message) => return Some(error(Some(id), -32602, message)),
                 }

@@ -1,10 +1,12 @@
 """Exercise both stdio protocol revisions against the built CLI, offline."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from threading import Timer
 
 CLI = [sys.argv[1], "mcp", "serve", "--transport", "stdio"]
 CURRENT = "2026-07-28"
@@ -32,9 +34,10 @@ def frame(message):
     return json.dumps(message, ensure_ascii=False).encode() + b"\r\n"
 
 
-def exchange(messages, ids):
+def exchange(messages, ids, workspace=None):
+    command = CLI if workspace is None else [*CLI, "--workspace", workspace]
     with tempfile.TemporaryDirectory() as cwd:
-        result = subprocess.run(CLI, cwd=cwd, input=b"".join(map(frame, messages)),
+        result = subprocess.run(command, cwd=cwd, input=b"".join(map(frame, messages)),
                                 capture_output=True, timeout=15, check=True)
         assert not list(Path(cwd).iterdir())
     assert b"PRIVATE" not in result.stdout + result.stderr
@@ -132,6 +135,131 @@ def check_errors():
     assert subprocess.run([*CLI[:-1], "http"], capture_output=True, timeout=5).returncode == 2
 
 
+def check_project(tools):
+    inspect = {"name": "project.inspect"}
+    call = rpc("tools/call", 1, **META, **inspect)
+    cart = {"schema_version": "1.0", "name": "cart", "version": "0.1.0", "edition": "v0",
+            "kind": "cli", "profile": "std", "entry": "src/main.aion",
+            "targets": ["linux-x86_64"], "dependencies": ["pricing"]}
+    for project, expected in [
+        ("examples/shared-cart/server", cart | {"kind": "server", "name": "hello"}),
+        ("examples/shared-cart/packages/pricing", cart | {
+            "kind": "lib", "entry": "src/lib.aion", "name": "pricing",
+            "targets": sorted(TARGETS), "profile": "core", "dependencies": []}),
+    ]:
+        reply, = exchange([call], [1], ROOT / project)
+        assert reply["result"]["structuredContent"] == expected
+
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp).resolve() / "PRIVATE project á"
+        root.mkdir()
+        manifest = root / "aion.toml"
+        raw = (ROOT / "tests/projects/cart/aion.toml").read_bytes()
+        exact = (raw + b"\n# PRIVATE").ljust(65536)
+        manifest.write_bytes(exact)
+        # No sources, lock or packages. The inspector must require none of them.
+        replies = exchange([
+            rpc("tools/list", 0, **META), call, rpc("initialize", 2, **INIT),
+            notify("notifications/initialized"), rpc("tools/list", 3),
+            rpc("tools/call", 4, **inspect, arguments={}),
+            rpc("tools/call", 5, **inspect, arguments={"path": "../PRIVATE"}),
+            rpc("tools/call", 6, **META, **inspect, arguments={"workspace": str(root)}),
+            rpc("tools/call", 7, **META, **inspect, arguments=None),
+            rpc("tools/call", 8, **META, name="target.list"),
+        ], list(range(9)), root)
+        catalog = replies[0]["result"]["tools"]
+        assert catalog == replies[3]["result"]["tools"] and catalog[:-1] == tools
+        tool = catalog[-1]
+        assert tool["name"] == "project.inspect" and tool["annotations"] == tools[0]["annotations"]
+        assert tool["inputSchema"] == tools[0]["inputSchema"]
+        schema = tool["outputSchema"]
+        assert schema["additionalProperties"] is False
+        assert set(schema["required"]) == set(schema["properties"]) == set(cart)
+        for i in (1, 4):
+            result = replies[i]["result"]
+            assert result["isError"] is False and result["structuredContent"] == cart
+            assert json.loads(result["content"][0]["text"]) == cart
+        for i in (5, 6):
+            assert replies[i]["result"]["isError"] and "structuredContent" not in replies[i]["result"]
+        assert replies[7]["error"]["code"] == -32602
+        assert replies[8]["result"]["structuredContent"] == {"targets": TARGETS}
+        assert list(root.iterdir()) == [manifest] and manifest.read_bytes() == exact
+
+        # The startup snapshot survives subsequent deletion, even before the first inspection.
+        with subprocess.Popen([*CLI, "--workspace", root], cwd=temp, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+            timer = Timer(15, child.kill)
+            timer.start()
+            try:
+                child.stdin.write(frame(rpc("ping", 0)))
+                child.stdin.flush()
+                assert json.loads(child.stdout.readline())["result"] == {}
+                manifest.unlink()
+                out, err = child.communicate(frame(call), timeout=10)
+                assert child.returncode == 0 and not err
+                assert json.loads(out)["result"]["structuredContent"] == cart
+            finally:
+                timer.cancel()
+                if child.poll() is None:
+                    child.kill()
+
+
+def check_workspace_errors():
+    def reject(*args, status=3):
+        result = subprocess.run([*CLI, "--workspace", *args], capture_output=True, input=b"", timeout=5)
+        assert result.returncode == status and result.stdout == b""
+        assert result.stderr and b"PRIVATE" not in result.stderr
+
+    with tempfile.TemporaryDirectory() as temp:
+        base = Path(temp).resolve()
+        root = base / "PRIVATE"
+        root.mkdir()
+        manifest = root / "aion.toml"
+        reject(status=2)
+        reject(root, "--workspace", root, status=2)
+        reject(root)
+        manifest.mkdir()
+        reject(root)
+        manifest.rmdir()
+        raw = (ROOT / "tests/projects/cart/aion.toml").read_bytes()
+        for data in [b"", b"\xff", b"PRIVATE =", raw + b"\n# PRIVATE".ljust(65537 - len(raw)),
+                     raw.replace(b"packages/pricing", b"../PRIVATE"),
+                     raw.replace(b"src/main.aion", b"../PRIVATE"), raw + b'\nsecret = "PRIVATE"']:
+            manifest.write_bytes(data)
+            reject(root)
+        manifest.write_bytes(raw)
+        reject(manifest)
+        reject(root / ".." / "PRIVATE")
+        reject("PRIVATE")
+        linked = base / "other.toml"
+        os.link(manifest, linked)
+        reject(root)
+        manifest.unlink()
+        if os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(str(root), str(base / "junction"))
+            manifest.write_bytes(raw)
+            reject(base / "junction")
+            reject(str(root) + ":PRIVATE")
+            reject("\\\\?\\" + str(root))
+        else:
+            manifest.symlink_to(linked)
+            reject(root)
+            manifest.unlink()
+            os.mkfifo(manifest)
+            reject(root)
+            manifest.unlink()
+            manifest.write_bytes(raw)
+            (base / "link").symlink_to(root, target_is_directory=True)
+            reject(base / "link")
+            (base / "ancestor").symlink_to(base, target_is_directory=True)
+            reject(base / "ancestor/PRIVATE")
+
+
 if __name__ == "__main__":
-    check_current(check_legacy())
+    tools = check_legacy()
+    check_current(tools)
     check_errors()
+    if sys.platform in ("linux", "win32"):
+        check_project(tools)
+        check_workspace_errors()
