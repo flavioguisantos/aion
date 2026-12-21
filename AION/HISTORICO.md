@@ -485,3 +485,9 @@ Confirmada a execução do GPT-6.3 Astra com esforço muito alto. Revisados o le
 `tests/ci.ps1` com Python 3.13 e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, contratos e respectivamente 82 e 85 testes Rust. As duas revisões MCP produziram o mesmo JSON que a CLI em estados reais 1.0 a 1.5, sem alterar os arquivos. Todos esses relatórios passaram na validação do esquema anunciado. Testados o funcionamento combinado com `--workspace`, a ausência de opção e a remoção após a captura. ARM64, Docker e kind ficam para a CI remota. Cliente SDK externo e volume de rede não foram testados.
 
 Revisados README, especificação embutida, ADRs 0006/0041 e §§7/27. O exemplo MCP do README devolveu o mesmo relatório cancelado da CLI na revisão 9. A formatação e a verificação do diff passaram após o ajuste final da documentação e do comentário do leitor.
+
+`git diff --cached --check` passou. Push de 8cb4598 para origin/main confirmado por `git ls-remote`. A [CI da E31](https://github.com/flavioguisantos/aion/actions/runs/50877728876) está em andamento.
+
+## Registro 55 · 2026-12-21 · Codex · Fechamento E31
+
+[CI de 8cb4598](https://github.com/flavioguisantos/aion/actions/runs/50877728876) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. `workflow.report` devolve a projeção autorizada na inicialização e mantém a mesma revisão até reiniciar o servidor. M5 parcial. Próxima ação, delimitar a verificação de interoperabilidade por stdio com um cliente de SDK MCP oficial.
