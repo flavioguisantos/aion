@@ -104,6 +104,7 @@ Use UTF-8 without BOM. Tokens use maximal matches. The words `module`, `pub`, `f
 ## CLI
 
 - `aion workflow plan [--ui] [--database] [--infrastructure] [--public-docs]` prints a deterministic JSON proposal for the affected roles and their dependencies. The proposal grants no permissions. Invalid arguments return 2. See the [workflow plan contract](../adr/0034-workflow-plan.md).
+- `aion workflow init DIR [scope flags]` initializes a local workflow. `aion workflow status DIR` reads its state. `aion workflow transition DIR ROLE STATE --revision N` records a manual state change after checking the expected revision and role dependencies. See the [workflow state contract](../adr/0035-workflow-state.md).
 
 - `aion mcp serve --transport stdio` serves the [read-only MCP catalog](../adr/0006-mcp-boundary.md). Each UTF-8 line carries one JSON-RPC 2.0 message. The default tools `language.spec`, `target.list` and `target.inspect` use data bundled at build time. On Windows and Linux, appending `--workspace ABSOLUTE_DIRECTORY` authorizes a startup snapshot of the local project's `aion.toml` for `project.inspect`. It accepts no arguments. Close stdin for a successful exit. Invalid CLI arguments return 2. Workspace inspection and transport failures return 3.
 

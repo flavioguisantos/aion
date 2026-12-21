@@ -353,3 +353,13 @@ A segunda execução de `tests/ci-wsl.py` passou os 53 testes Rust, o contrato O
 ## Registro 39 · 2026-12-21 · Codex · Fechamento E23
 
 [CI de de176d1](https://github.com/flavioguisantos/aion/actions/runs/50805481150) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. A seleção depende do escopo informado na CLI. O comando entrega JSON e nenhum agente é executado. M5 parcial. Próxima ação, delimitar o contrato local de estado e transições do fluxo conforme §27.2.
+
+## Registro 40 · 2026-12-21 · Codex · E24
+
+Conferidos memória 71, controle, §§0/15/27, D13 e ADR-0034. `git ls-remote` confirmou cc2b8df em origin/main. E24 aberta no controle e delegada ao GPT-6.3 Astra com esforço alto (`high`) para implementar estado local e validar a ordem do grafo, concorrência e interrupções. O recorte registra transições explícitas do operador e ocupa somente o armazenamento local indicado na CLI. A execução de agentes permanece para uma fase posterior.
+
+A [CI do fechamento E23](https://github.com/flavioguisantos/aion/actions/runs/50806353442) passou. A ADR-0035 delimita os comandos `init`, `status` e `transition`, com revisão esperada, histórico limitado e transições manuais. Revisada a proposta de gravação para usar um lock do sistema operacional que é liberado no encerramento do processo. O arquivo temporário pode ser recuperado pelo próximo escritor sob o lock. As páginas com versão fixa do Rust não abriram na consulta externa. As referências oficiais correntes confirmaram a disponibilidade desde 1.89 e as condições de substituição no mesmo filesystem. [File::try_lock](https://doc.rust-lang.org/std/fs/struct.File.html#method.try_lock) · [fs::rename](https://doc.rust-lang.org/std/fs/fn.rename.html)
+
+Confirmada a execução de GPT-6.3 Astra com esforço alto. Revisados despacho, reutilização do plano, armazenamento, replay canônico, transições e testes CLI. Os testes focados do subagente passaram dez casos de workflow no Windows e onze no Ubuntu, após repetir o acesso WSL com autorização por E_ACCESSDENIED. O Cargo usou cópias no cache incremental Windows quando hard links ficaram indisponíveis.
+
+`tests/ci.ps1` com Python 3.13 e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, respectivamente 58 e 61 testes Rust, e os contratos existentes. O exemplo do README passou no executável Windows. Os testes cobrem grafo completo, transições inválidas, revisão obsoleta, escrita concorrente, recuperação de temporário parcial, limite de histórico e recusa de estado malformado. A recuperação foi simulada. Queda de energia e encerramento forçado real não foram testados. ARM64, Docker e kind ficam para a CI.

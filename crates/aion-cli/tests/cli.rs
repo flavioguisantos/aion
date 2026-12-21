@@ -170,6 +170,386 @@ fn workflow_invalid_unicode_keeps_the_json_error_contract() {
     assert_eq!(error["diagnostics"][0]["code"], "E-USAGE-001");
 }
 
+impl Project {
+    fn workflow(&self, args: &[&str], status: i32, code: &str) -> Value {
+        let path = self.0.join("run/workflow.json");
+        let before = fs::read(&path).ok();
+        let out = self.run(&[&["workflow"][..], args].concat(), status);
+        assert!(out.stderr.is_empty());
+        let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(v["schema_version"], "1.0");
+        assert_eq!(v["scope"], "workflow.state");
+        if status == 0 {
+            assert_eq!(out.stdout, fs::read(path).unwrap());
+            assert_eq!(v["manual_only"], true);
+            assert_eq!(v["permissions"], serde_json::json!([]));
+            assert_eq!(v["revision"], v["history"].as_array().unwrap().len());
+        } else {
+            assert_eq!(before, fs::read(path).ok());
+            assert_eq!(v["diagnostics"][0]["code"], code);
+            assert!(!v.to_string().contains("private-input"));
+            assert!(v.get("roles").is_none());
+        }
+        v
+    }
+}
+
+#[test]
+fn workflow_replays_manual_transitions_and_respects_all_selected_dependencies() {
+    let p = Project::new();
+    let init = p.workflow(
+        &[
+            "init",
+            "run",
+            "--ui",
+            "--database",
+            "--infrastructure",
+            "--public-docs",
+        ],
+        0,
+        "",
+    );
+    assert_eq!(init["revision"], 0);
+    assert!(
+        init["roles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["state"] == "pending")
+    );
+    let mut revision = 0;
+    let mut change = |role: &str, to: &str, allowed: bool| {
+        let args = [
+            "transition",
+            "run",
+            role,
+            to,
+            "--revision",
+            &revision.to_string(),
+        ];
+        if allowed {
+            let after = p.workflow(&args, 0, "");
+            revision += 1;
+            assert_eq!(after["revision"], revision);
+            assert_eq!(after["history"][revision - 1]["role"], role);
+            assert_eq!(after["history"][revision - 1]["to"], to);
+        } else {
+            p.workflow(&args, 1, "E-WORKFLOW-TRANSITION");
+        }
+    };
+    change("analyst", "passed", false);
+    change("analyst", "running", true);
+    change("analyst", "blocked", true);
+    change("architect", "running", false);
+    change("analyst", "passed", false);
+    change("analyst", "running", true);
+    change("analyst", "passed", true);
+    change("analyst", "running", false);
+    for role in [
+        "architect",
+        "database_specialist",
+        "ux_designer",
+        "developer",
+        "qa",
+        "technical_writer",
+        "devops",
+        "security_release",
+    ] {
+        change(role, "running", true);
+        match role {
+            "database_specialist" | "ux_designer" => change("developer", "running", false),
+            "technical_writer" | "devops" => change("security_release", "running", false),
+            _ => {}
+        }
+        change(role, "passed", true);
+    }
+    let status = p.workflow(&["status", "run"], 0, "");
+    assert_eq!(status["revision"], 20);
+    assert!(
+        status["roles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["state"] == "passed")
+    );
+    assert_eq!(
+        status["history"][2],
+        serde_json::json!({
+            "role":"analyst", "revision":3, "from":"blocked", "to":"running"
+        })
+    );
+}
+
+#[test]
+fn workflow_skips_optional_roles_and_preserves_terminal_failure() {
+    let p = Project::new();
+    let init = p.workflow(&["init", "run"], 0, "");
+    assert_eq!(init["roles"][2]["state"], "skipped");
+    p.workflow(
+        &[
+            "transition",
+            "run",
+            "ux_designer",
+            "running",
+            "--revision",
+            "0",
+        ],
+        1,
+        "E-WORKFLOW-TRANSITION",
+    );
+    for (i, role) in ["analyst", "architect", "developer"].iter().enumerate() {
+        p.workflow(
+            &[
+                "transition",
+                "run",
+                role,
+                "running",
+                "--revision",
+                &(2 * i).to_string(),
+            ],
+            0,
+            "",
+        );
+        let to = if *role == "developer" {
+            "failed"
+        } else {
+            "passed"
+        };
+        p.workflow(
+            &[
+                "transition",
+                "run",
+                role,
+                to,
+                "--revision",
+                &(2 * i + 1).to_string(),
+            ],
+            0,
+            "",
+        );
+    }
+    for role in ["developer", "qa"] {
+        p.workflow(
+            &["transition", "run", role, "running", "--revision", "6"],
+            1,
+            "E-WORKFLOW-TRANSITION",
+        );
+    }
+}
+
+#[test]
+fn workflow_rejects_bad_arguments_and_existing_destinations() {
+    let p = Project::new();
+    for args in [
+        &["init"][..],
+        &["init", "--ui"],
+        &["init", "run", "--ui", "--ui"],
+        &["init", "run", "--private-input"],
+        &["status", "run", "--json"],
+        &[
+            "transition",
+            "run",
+            "private-input",
+            "running",
+            "--revision",
+            "0",
+        ],
+        &["transition", "run", "analyst", "pending", "--revision", "0"],
+        &["transition", "run", "analyst", "running"],
+    ] {
+        p.workflow(args, 2, "E-USAGE-001");
+    }
+    for n in ["+0", "-1", "00", "257", "18446744073709551616"] {
+        p.workflow(
+            &["transition", "run", "analyst", "running", "--revision", n],
+            2,
+            "E-USAGE-001",
+        );
+    }
+    p.workflow(&["status", "run"], 3, "E-WORKFLOW-IO");
+    assert_eq!(fs::read_dir(&p.0).unwrap().count(), 0);
+    p.workflow(&["init", "run"], 0, "");
+    p.workflow(&["init", "run", "--ui"], 3, "E-WORKFLOW-IO");
+}
+
+#[test]
+fn workflow_rejects_malformed_inconsistent_and_oversized_state() {
+    let p = Project::new();
+    let path = p.0.join("run/workflow.json");
+    let init = p.workflow(&["init", "run"], 0, "");
+    let transition = ["transition", "run", "analyst", "running", "--revision", "0"];
+    let good = p.workflow(&transition, 0, "");
+    let mut bad = vec![
+        "{".to_owned(),
+        " ".repeat(65_537),
+        format!("{{\"revision\":0,{}\n", &init.to_string()[1..]),
+    ];
+    for pointer in [
+        "/schema_version",
+        "/roles/0/state",
+        "/permissions",
+        "/signals/ui",
+        "/history/0/from",
+        "/history/0/to",
+        "/roles/1/depends_on",
+        "/revision",
+    ] {
+        let mut altered = good.clone();
+        *altered.pointer_mut(pointer).unwrap() = serde_json::json!("private-input");
+        bad.push(format!("{altered}\n"));
+    }
+    let mut bypass = good.clone();
+    bypass["roles"][0]["state"] = serde_json::json!("pending");
+    bypass["roles"][1]["state"] = serde_json::json!("running");
+    bypass["history"][0]["role"] = serde_json::json!("architect");
+    bad.push(format!("{bypass}\n"));
+    for bytes in bad {
+        fs::write(&path, bytes).unwrap();
+        p.workflow(&["status", "run"], 1, "E-WORKFLOW-STATE");
+        p.workflow(&transition, 1, "E-WORKFLOW-STATE");
+        assert!(!p.0.join("run/workflow.tmp").exists());
+    }
+}
+
+#[test]
+fn workflow_honors_the_history_limit() {
+    use serde_json::json;
+    let p = Project::new();
+    let mut full = p.workflow(&["init", "run"], 0, "");
+    for revision in 1..=256 {
+        let to = if revision % 2 == 1 {
+            "running"
+        } else {
+            "blocked"
+        };
+        let from = full["roles"][0]["state"].take();
+        full["history"].as_array_mut().unwrap().push(json!({
+            "revision": revision, "role": "analyst", "from": from, "to": to,
+        }));
+        full["roles"][0]["state"] = json!(to);
+    }
+    full["revision"] = json!(256);
+    fs::write(p.0.join("run/workflow.json"), format!("{full}\n")).unwrap();
+    p.workflow(&["status", "run"], 0, "");
+    p.workflow(
+        &[
+            "transition",
+            "run",
+            "analyst",
+            "running",
+            "--revision",
+            "256",
+        ],
+        1,
+        "E-WORKFLOW-LIMIT",
+    );
+}
+
+#[test]
+fn workflow_recovers_interrupted_writes_only_under_lock_and_after_validation() {
+    let p = Project::new();
+    let init = p.workflow(&["init", "run"], 0, "");
+    let tmp = p.0.join("run/workflow.tmp");
+    let lock = fs::File::options()
+        .read(true)
+        .write(true)
+        .open(p.0.join("run/workflow.lock"))
+        .unwrap();
+    lock.try_lock().unwrap();
+    fs::write(&tmp, b"partial").unwrap();
+    let args = ["transition", "run", "analyst", "running", "--revision", "0"];
+    p.workflow(&args, 1, "E-WORKFLOW-BUSY");
+    assert_eq!(p.workflow(&["status", "run"], 0, ""), init);
+    drop(lock);
+    p.workflow(
+        &["transition", "run", "analyst", "running", "--revision", "1"],
+        1,
+        "E-WORKFLOW-REVISION",
+    );
+    assert_eq!(fs::read(&tmp).unwrap(), b"partial");
+    p.workflow(&args, 0, "");
+    assert!(!tmp.exists());
+    p.workflow(&args, 1, "E-WORKFLOW-REVISION");
+    fs::create_dir(&tmp).unwrap();
+    p.workflow(
+        &["transition", "run", "analyst", "passed", "--revision", "1"],
+        3,
+        "E-WORKFLOW-IO",
+    );
+    assert!(tmp.is_dir());
+}
+
+#[test]
+fn workflow_allows_one_writer_per_revision() {
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    let children: Vec<_> = (0..6)
+        .map(|_| {
+            Command::new(env!("CARGO_BIN_EXE_aion"))
+                .current_dir(&p.0)
+                .args([
+                    "workflow",
+                    "transition",
+                    "run",
+                    "analyst",
+                    "running",
+                    "--revision",
+                    "0",
+                ])
+                .stdout(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    let mut committed = 0;
+    for child in children {
+        let out = child.wait_with_output().unwrap();
+        let response: Value = serde_json::from_slice(&out.stdout).unwrap();
+        if out.status.success() {
+            committed += 1;
+        } else {
+            assert_eq!(out.status.code(), Some(1));
+            assert!(matches!(
+                response["diagnostics"][0]["code"].as_str(),
+                Some("E-WORKFLOW-BUSY" | "E-WORKFLOW-REVISION")
+            ));
+        }
+    }
+    assert_eq!(committed, 1);
+    assert_eq!(p.workflow(&["status", "run"], 0, "")["revision"], 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn workflow_rejects_links_in_reserved_paths() {
+    use std::os::unix::fs::symlink;
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    symlink("run", p.0.join("link")).unwrap();
+    p.workflow(&["status", "link/."], 3, "E-WORKFLOW-IO");
+    let outside = p.0.join("outside");
+    fs::write(&outside, b"untouched").unwrap();
+    for file in ["workflow.tmp", "workflow.json", "workflow.lock"] {
+        let path = p.0.join("run").join(file);
+        let saved = path.with_extension("saved");
+        if path.exists() {
+            fs::rename(&path, &saved).unwrap();
+        }
+        symlink(&outside, &path).unwrap();
+        p.workflow(
+            &["transition", "run", "analyst", "running", "--revision", "0"],
+            3,
+            "E-WORKFLOW-IO",
+        );
+        assert!(path.is_symlink());
+        fs::remove_file(&path).unwrap();
+        if saved.exists() {
+            fs::rename(saved, path).unwrap();
+        }
+    }
+    assert_eq!(fs::read(outside).unwrap(), b"untouched");
+}
+
 #[test]
 fn create_check_and_preserve_user_work() {
     let p = Project::new();

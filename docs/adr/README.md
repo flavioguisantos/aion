@@ -23,3 +23,4 @@
 - [0032 Local server tests](0032-server-tests.md) — Experimental M4 subset
 - [0033 OSV advisory matching](0033-server-advisories.md) — Experimental M4 subset
 - [0034 Deterministic workflow planning](0034-workflow-plan.md) — Experimental M5 subset
+- [0035 Local workflow state](0035-workflow-state.md) — Experimental M5 subset

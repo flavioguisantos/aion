@@ -11,7 +11,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "aion new <name> [--template cli|server|cart-server] [--target linux-x86_64|linux-arm64 (servers)]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64|arm64 [--json]\naion package kubernetes [directory] --product server --arch amd64|arm64 [--json]\naion package oci-index --amd64 FILE --arm64 FILE --output DIRECTORY [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64|linux-arm64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\naion mcp serve --transport stdio [--workspace <absolute-project-directory>]\naion workflow plan [--ui] [--database] [--infrastructure] [--public-docs] (JSON)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
+const HELP: &str = "aion new <name> [--template cli|server|cart-server] [--target linux-x86_64|linux-arm64 (servers)]\naion check <file> [--json] [--syntax-only]\naion check <directory> [--locked] [--json]\naion lock <directory> [--json]\naion package oci [directory] --product server --arch amd64|arm64 [--json]\naion package kubernetes [directory] --product server --arch amd64|arm64 [--json]\naion package oci-index --amd64 FILE --arm64 FILE --output DIRECTORY [--json]\naion sbom [directory] [--check FILE] [--json] (server only)\naion audit [directory] [--dependencies] [--capabilities] [--vulnerabilities INDEX] [--json] (server only)\naion probe <file> emit-resource\naion probe <directory> --target <target> (emit | eval [integers...])\naion test [directory] --target <target> [--json]\naion build [directory] --profile dev --target linux-x86_64|linux-arm64 [--json] (server only)\naion build [directory] --profile release --target <target> [--json] (isolated Linux only, executes tests)\naion mcp serve --transport stdio [--workspace <absolute-project-directory>]\naion workflow plan [--ui] [--database] [--infrastructure] [--public-docs] (JSON)\naion workflow init <new-directory> [--ui] [--database] [--infrastructure] [--public-docs] (JSON)\naion workflow status <directory> (JSON)\naion workflow transition <directory> <role> running|blocked|failed|passed --revision <n> (JSON)\n--syntax-only selects the original 0.1 grammar and JSON 1.0.";
 const LIMIT: u64 = 1_048_576;
 
 struct Report {
@@ -284,6 +284,18 @@ fn main() -> ExitCode {
     let usage = || Report::fail(2, "E-USAGE-001", None, "Invalid arguments", HELP);
     let parsed = args.iter().map(|s| s.to_str()).collect::<Option<Vec<_>>>();
     if args.first().is_some_and(|s| s == "workflow") {
+        if matches!(
+            args.get(1).and_then(|s| s.to_str()),
+            Some("init" | "status" | "transition")
+        ) {
+            return match workflow::state::run(parsed.as_deref().unwrap_or_default()) {
+                Ok(snapshot) => {
+                    println!("{snapshot}");
+                    ExitCode::SUCCESS
+                }
+                Err(error) => error.emit_json("1.0", "workflow.state"),
+            };
+        }
         let plan = match parsed.as_deref() {
             Some(["workflow", "plan", flags @ ..]) => workflow::plan(flags),
             _ => None,

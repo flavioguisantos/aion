@@ -1,5 +1,11 @@
 use serde_json::{Value, json};
 
+pub(super) mod state;
+
+fn signal(flag: &str) -> String {
+    flag[2..].replace('-', "_")
+}
+
 struct Role {
     id: &'static str,
     flag: Option<&'static str>,
@@ -122,7 +128,12 @@ const ROLES: [Role; 9] = [
     },
 ];
 
-pub(super) fn plan(flags: &[&str]) -> Option<Value> {
+struct Plan {
+    signals: serde_json::Map<String, Value>,
+    roles: Vec<Value>,
+}
+
+fn select(flags: &[&str]) -> Option<Plan> {
     for (i, flag) in flags.iter().enumerate() {
         if flags[..i].contains(flag) || !ROLES.iter().any(|role| role.flag == Some(flag)) {
             return None;
@@ -135,7 +146,7 @@ pub(super) fn plan(flags: &[&str]) -> Option<Value> {
     for role in &ROLES {
         if let Some(flag) = role.flag {
             let enabled = flags.contains(&flag);
-            signals.insert(flag[2..].replace('-', "_"), json!(enabled));
+            signals.insert(signal(flag), json!(enabled));
             if !enabled {
                 roles.push(json!({
                     "role": role.id,
@@ -164,6 +175,11 @@ pub(super) fn plan(flags: &[&str]) -> Option<Value> {
             "gates": role.gates,
         }));
     }
+    Some(Plan { signals, roles })
+}
+
+pub(super) fn plan(flags: &[&str]) -> Option<Value> {
+    let Plan { signals, roles } = select(flags)?;
     Some(json!({
         "schema_version": "1.0",
         "scope": "workflow.plan",

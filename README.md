@@ -20,7 +20,7 @@ cargo run --locked -p aion-cli -- probe examples/shared-cart --target wasm32-was
 
 The final command evaluates the [linked cart](examples/shared-cart/README.md) with the reference interpreter and prints `375`. The isolated Linux test suite separately compiles and runs both target adapters.
 
-### Plan an agent workflow
+### Plan and track an agent workflow
 
 ```sh
 aion workflow plan
@@ -28,6 +28,17 @@ aion workflow plan --ui --database --infrastructure --public-docs
 ```
 
 Declare the parts of the project affected by the change. The first example plans an internal change with five roles. The second selects all nine. The command prints a JSON plan with the reason for each decision and the selected roles' dependencies, deliverables and review gates. It grants no permissions. Run it again with updated flags when the scope changes. [Planner contract](docs/adr/0034-workflow-plan.md)
+
+Record progress in a new directory under a trusted local parent. Use the current revision from the last successful command or from `status`.
+
+```sh
+aion workflow init my-workflow --public-docs
+aion workflow transition my-workflow analyst running --revision 0
+aion workflow transition my-workflow analyst passed --revision 1
+aion workflow status my-workflow
+```
+
+Mark a role `passed` after reviewing its gate. Each transition records an operator decision. [State and transition contract](docs/adr/0035-workflow-state.md)
 
 ### Read-only MCP server
 

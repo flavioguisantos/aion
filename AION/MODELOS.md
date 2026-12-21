@@ -38,6 +38,7 @@ As linhas de M5 a M11 orientam a divisão futura dos [marcos](plano/29_ROADMAP.m
 | E21 · base MCP stdio | Alta / alta | gpt-6.3-astra | high | Definir contrato, ferramentas de leitura e limites do adaptador |
 | E22 · inspeção de projeto por MCP | Alta / alta | gpt-6.3-astra | xhigh | Delimitar acesso ao sistema de arquivos e verificar isolamento |
 | E23 · planejamento local de papéis | Alta / alta | gpt-6.3-astra | high | Definir a seleção e o grafo de dependências antes da execução |
+| E24 · estado e transições do fluxo | Alta / alta | gpt-6.3-astra | high | Definir o contrato persistente e revisar dependências, concorrência e recuperação |
 | M5 · MCP e nove agentes | Alta / alta | gpt-6.3-astra | high | Projetar contratos, seleção e recuperação |
 | M6 · permissões WASI | Alta / alta | gpt-6.3-astra | xhigh | Garantir isolamento de capacidades |
 | M6 · Wasm e DOM | Alta / alta | gpt-6.2-sol | high | Integrar navegador, eventos e API |

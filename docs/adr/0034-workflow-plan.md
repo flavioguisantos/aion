@@ -38,3 +38,5 @@ A duplicate flag or an unsupported argument exits with 2. The JSON response cont
 ## Limits
 
 Planning uses only command-line flags. The CLI performs no filesystem inspection or writes, process launches, network calls or model calls. The graph describes review gates for future execution. Persisted execution state, permissions, approval tracking, time and cost budgets, retries and MCP integration are outside E23.
+
+E24 adds [local state and manual transitions](0035-workflow-state.md) through separate subcommands.
