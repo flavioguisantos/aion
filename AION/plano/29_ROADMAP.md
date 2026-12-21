@@ -36,6 +36,17 @@ Não iniciar integrações dependentes de ABI ou IR instável. Definir o contrat
 
 O aceite cobre o subconjunto experimental. O emissor de recursos exige um módulo único e um host Rust. A geração de candidatos continua limitada ao subconjunto escalar. Nenhum destino recebeu certificação.
 
+### Aceite experimental de M4 em 2026-12-20
+
+| Critério | Evidência |
+|---|---|
+| API de cotação, preço calculado pelo servidor e entrega repetida | [Contrato da API](../../docs/adr/0024-cart-contract.md) e [worker com reenvio idempotente](../../docs/adr/0030-local-worker.md) |
+| Servidor Linux amd64/arm64, OCI individual e índice local | [ADRs de alvos e OCI](../../docs/adr/0027-linux-server-targets.md), testes Docker nas duas arquiteturas e job de composição |
+| kind, três réplicas, sondas, limites, logs, SIGTERM e métricas | [Pacote Kubernetes](../../docs/adr/0017-local-kubernetes.md) e [evidência da CI](https://github.com/flavioguisantos/aion/actions/runs/50706344270/artifacts/17398691401) |
+| Auditoria, SBOM e relatórios | [Auditoria](../../docs/adr/0031-server-audit.md), [SBOM e OCI](../../docs/adr/0016-server-sbom.md) e artefatos da [CI](https://github.com/flavioguisantos/aion/actions/runs/50706344270) |
+
+O aceite de cluster cobre kind amd64. Permanecem pendentes kind ARM64, verificação de isolamento por NetworkPolicy, integração de ConfigMap/Secret, infraestrutura de coleta, OpenTelemetry, testes sob carga e assinatura de imagens. M5 começa pelo adaptador MCP stdio.
+
 ## 29.1 Critérios de aceite adicionais
 
 **Web:** página real carregada em navegador, evento de clique, fetch para API, build de produção, fallback de reload e testes E2E.

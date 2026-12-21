@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 50 · 2026-12-20 · M4 parcial, E20 implementada · [Registro 32](HISTORICO.md)**
+**Revisão 54 · 2026-12-20 · M4 experimental publicado · [Registro 33](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -29,7 +29,8 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E17 publicada em 5afd237** — [servidor e OCI nativos](../docs/adr/0027-linux-server-targets.md) para Linux GNU x86_64 e ARM64. 45 testes Windows e 49 Ubuntu x86_64. CI aprovada, inclusive ARM64 e Docker.
 - **E18 publicada em b83c6cc · M4** — [Índice OCI local](../docs/adr/0027-linux-server-targets.md#e18-local-multi-platform-index) para amd64 e arm64. CI aprovada com as duas imagens nativas. Layout da CI e remontagem local idênticos. [Registro 29](HISTORICO.md).
 - **E19 publicada em 3b6a9b6 · M4** — [Kubernetes local](../docs/adr/0017-local-kubernetes.md). CI aprovada, com Service, três réplicas, limites e saída limpa testados no kind amd64.
-- **E20 implementada · M4** — Listener loopback de métricas e prova por réplica em kind. Métricas verificadas localmente. CI do cluster pendente.
+- **E20 publicada em 157beb1 e baf6a28 · M4 experimental concluído** — [Métricas de aplicação](../docs/adr/0017-local-kubernetes.md#application-metrics) confirmadas nas três réplicas no kind amd64. [Aceite](plano/29_ROADMAP.md#aceite-experimental-de-m4-em-2026-12-20).
+- **Próxima tarefa E21 · M5** — [Base MCP stdio](plano/27_MCP_CONTRATO.md#271-mcp-como-adaptador) com ferramentas de leitura. GPT-6.3 Astra com esforço alto conforme [D13](MODELOS.md).
 
 ## Regra permanente D13 — seleção automática por tarefa
 

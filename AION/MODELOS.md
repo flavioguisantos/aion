@@ -28,13 +28,14 @@ Em cada nova linha do controle, incluir ID, objetivo, complexidade, criticidade,
 
 ## Tarefas abertas e planejamento
 
-E20 é a próxima tarefa cadastrada. As demais linhas orientam a divisão futura dos [marcos](plano/29_ROADMAP.md). Reavaliar cada recorte antes de executá-lo.
+E21 é a próxima tarefa cadastrada. As demais linhas orientam a divisão futura dos [marcos](plano/29_ROADMAP.md). Reavaliar cada recorte antes de executá-lo.
 
 | Escopo | Complexidade / criticidade | Modelo | Esforço | Motivo |
 |---|---|---|---|---|
 | E18 · índice OCI local amd64 e arm64 | Média / alta | gpt-6.2-sol | medium | Integrar duas imagens já testadas e validar os descritores |
 | E19 · Kubernetes local | Alta / alta | gpt-6.2-sol | high | Integrar réplicas, sondas, limites e encerramento |
 | E20 · métricas do servidor no kind | Alta / alta | gpt-6.2-sol | high | Integrar métricas de aplicação à prova de cluster |
+| E21 · base MCP stdio | Alta / alta | gpt-6.3-astra | high | Definir contrato, ferramentas de leitura e limites do adaptador |
 | M5 · MCP e nove agentes | Alta / alta | gpt-6.3-astra | high | Projetar contratos, seleção e recuperação |
 | M6 · permissões WASI | Alta / alta | gpt-6.3-astra | xhigh | Garantir isolamento de capacidades |
 | M6 · Wasm e DOM | Alta / alta | gpt-6.2-sol | high | Integrar navegador, eventos e API |
