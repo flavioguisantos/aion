@@ -397,3 +397,9 @@ A API pública confirmou a [CI do fechamento da E25](https://github.com/flaviogu
 O executável E26 preservou os bytes em `status` para os estados reais 1.0 e 1.1. A primeira escrita atualizou cada estado para 1.2, preservou o histórico e contabilizou corretamente as tentativas anteriores. Foram validados a recusa da quarta tentativa, a continuidade após `blocked`, os gates, as revisões e o replay de histórias inconsistentes.
 
 `tests/ci-wsl.py` no Ubuntu isolado e `tests/ci.ps1` com Python 3.13 no Windows passaram formatação, Clippy, contratos e respectivamente 69 e 66 testes Rust. As tentativas Windows precisaram do Rust local e do cache Cargo offline após falhas de PATH e DNS. O teste MCP precisou de execução autorizada porque a sandbox negou a criação de hard link. O cache incremental usou cópias. ARM64, Docker e kind ficam para a CI remota.
+
+`git diff --cached --check` passou. Push de d5589f9 para origin/main confirmado por `git ls-remote`. A [CI da E26](https://github.com/flavioguisantos/aion/actions/runs/50860802895) está em andamento.
+
+## Registro 45 · 2026-12-21 · Codex · Fechamento E26
+
+[CI de d5589f9](https://github.com/flavioguisantos/aion/actions/runs/50860802895) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. No teste concorrente local, doze comandos `retry` disputaram a mesma revisão. Um foi gravado e consumiu uma tentativa, e os outros onze foram recusados. O histórico local permite validar a consistência das transições e dos contadores. M5 parcial. Próxima ação, delimitar pausa e retomada do fluxo inteiro conforme §27.2.

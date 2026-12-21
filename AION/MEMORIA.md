@@ -1,12 +1,11 @@
 # Memória operacional da AION
 
-**Revisão 84 · 2026-12-21 · M5 parcial, E26 validada localmente · [Registro 44](HISTORICO.md)**
+**Revisão 86 · 2026-12-21 · M5 parcial, E26 publicada · [Registro 45](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
 ## Ponto de retomada
 
-- **E26 validada localmente** — [Reabertura manual](../docs/adr/0037-workflow-retry.md) com até três tentativas por papel. Migração para 1.2 validada com estados reais 1.0 e 1.1. GPT-6.3 Astra com esforço alto. 66 testes Rust no Windows e 69 no Ubuntu. Publicação e CI em andamento.
 
 - Entregue na documentação — plano em 34 módulos, pesquisa organizada em nove notas e matriz inicial com 50 referências. [Índice](README.md).
 - Aprovado — pesquisa comparativa antes da gramática v0 e orquestrador opcional com nove papéis selecionados por tarefa no M5. [Decisões e tarefas](CONTROLE.md).
@@ -36,7 +35,8 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E22 publicada em aae1972 · M5 parcial** — [Inspeção de projeto por MCP](../docs/adr/0006-mcp-boundary.md#workspace-snapshot) de um manifesto por workspace autorizado. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50803126493) no Windows, Linux amd64 e arm64 e índice OCI.
 - **E23 publicada em de176d1 · M5 parcial** — [Planejador local dos nove papéis](../docs/adr/0034-workflow-plan.md) implementado pelo GPT-6.3 Astra com esforço alto. 51 testes Rust no Windows, 53 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50805481150).
 - **E24 publicada em 3bbbe87 · M5 parcial** — [Estado e transições manuais do fluxo local](../docs/adr/0035-workflow-state.md) implementados pelo GPT-6.3 Astra com esforço alto. 58 testes Rust no Windows, 61 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50807908972).
-- **E25 publicada em 078febd · M5 parcial** — [Referências de evidência nos gates](../docs/adr/0036-workflow-evidence.md) implementadas pelo GPT-6.3 Astra com esforço alto. Migração validada com estado real da E24. 62 testes Rust no Windows, 65 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50810013865). Próxima ação, delimitar a reabertura manual após falha com limite de tentativas.
+- **E25 publicada em 078febd · M5 parcial** — [Referências de evidência nos gates](../docs/adr/0036-workflow-evidence.md) implementadas pelo GPT-6.3 Astra com esforço alto. Migração validada com estado real da E24. 62 testes Rust no Windows, 65 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50810013865).
+- **E26 publicada em d5589f9 · M5 parcial** — [Reabertura manual](../docs/adr/0037-workflow-retry.md) com até três tentativas por papel. Migração para 1.2 validada com estados reais 1.0 e 1.1. GPT-6.3 Astra com esforço alto. 66 testes Rust no Windows, 69 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50860802895). Próxima ação, delimitar pausa e retomada do fluxo inteiro.
 
 ## Regra permanente D13 — seleção automática por tarefa
 
