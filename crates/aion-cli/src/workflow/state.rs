@@ -10,7 +10,7 @@ use std::{
 const MAX_HISTORY: usize = 256;
 const MAX_BYTES: usize = 65_536;
 const MAX_ATTEMPTS: u8 = 3;
-pub(crate) const SCHEMA: &str = "1.2";
+pub(crate) const SCHEMA: &str = "1.3";
 
 enum Error {
     Usage,
@@ -18,6 +18,8 @@ enum Error {
     Invalid,
     Busy,
     Revision,
+    Paused,
+    Control,
     Transition,
     Attempts,
     Limit,
@@ -51,6 +53,18 @@ impl Error {
                 "Workflow revision changed",
                 "Review the latest status and supply its revision.",
             ),
+            Self::Paused => (
+                1,
+                "E-WORKFLOW-PAUSED",
+                "Workflow is paused",
+                "Resume the workflow before changing any role.",
+            ),
+            Self::Control => (
+                1,
+                "E-WORKFLOW-CONTROL",
+                "Workflow is already in the requested state",
+                "Check workflow_state with workflow status.",
+            ),
             Self::Transition => (
                 1,
                 "E-WORKFLOW-TRANSITION",
@@ -66,7 +80,7 @@ impl Error {
             Self::Limit => (
                 1,
                 "E-WORKFLOW-LIMIT",
-                "Workflow history is full",
+                "Insufficient workflow history space",
                 "Preserve this snapshot and initialize a new workflow.",
             ),
         };
@@ -117,8 +131,15 @@ enum Change<'a> {
     Retry,
 }
 
+enum Update<'a> {
+    Pause,
+    Resume,
+    Role(&'a Role, Change<'a>, Vec<&'a str>),
+}
+
 struct Workflow {
     plan: Plan,
+    paused: bool,
     history: Vec<Value>,
     attempts: [u8; ROLES.len()],
     // None only while reading an unmodified 1.0 snapshot.
@@ -137,6 +158,7 @@ impl Workflow {
         }
         Ok(Self {
             plan,
+            paused: false,
             history: Vec::new(),
             attempts: [0; ROLES.len()],
             evidence_required_from_revision: Some(1),
@@ -158,6 +180,9 @@ impl Workflow {
             snapshot["evidence_required_from_revision"] = json!(start);
         }
         if schema == SCHEMA {
+            snapshot["workflow_state"] = json!(if self.paused { "paused" } else { "active" });
+        }
+        if matches!(schema, "1.2" | SCHEMA) {
             snapshot["max_attempts_per_role"] = json!(MAX_ATTEMPTS);
             for (index, count) in self.attempts.iter().enumerate() {
                 snapshot["roles"][index]["attempts"] = json!(count);
@@ -166,10 +191,35 @@ impl Workflow {
         snapshot
     }
 
-    fn apply(&mut self, role: &Role, change: Change<'_>, references: &[&str]) -> Result<(), Error> {
+    fn apply(&mut self, update: Update<'_>) -> Result<(), Error> {
         if self.history.len() >= MAX_HISTORY {
             return Err(Error::Limit);
         }
+        let paused = match update {
+            Update::Pause if !self.paused => true,
+            Update::Resume if self.paused => false,
+            Update::Pause | Update::Resume => return Err(Error::Control),
+            Update::Role(..) if self.paused => return Err(Error::Paused),
+            Update::Role(role, change, refs) => return self.apply_role(role, change, &refs),
+        };
+        let revision = self.history.len() + 1;
+        // Never commit a pause that leaves no room to resume.
+        if revision == MAX_HISTORY && paused {
+            return Err(Error::Limit);
+        }
+        self.paused = paused;
+        let control = if paused { "pause" } else { "resume" };
+        self.history
+            .push(json!({"revision": revision, "control": control}));
+        Ok(())
+    }
+
+    fn apply_role(
+        &mut self,
+        role: &Role,
+        change: Change<'_>,
+        references: &[&str],
+    ) -> Result<(), Error> {
         let roles = &self.plan.roles;
         let index = roles
             .iter()
@@ -255,7 +305,7 @@ impl Workflow {
         let schema = raw["schema_version"].as_str().ok_or(Error::Invalid)?;
         state.evidence_required_from_revision = match schema {
             "1.0" => None,
-            "1.1" | SCHEMA => {
+            "1.1" | "1.2" | SCHEMA => {
                 let start = raw["evidence_required_from_revision"]
                     .as_u64()
                     .ok_or(Error::Invalid)?;
@@ -267,16 +317,29 @@ impl Workflow {
             _ => return Err(Error::Invalid),
         };
         for (index, event) in events.iter().enumerate() {
+            // Neither controls nor retries can appear in a 1.0 history prefix.
+            let after_upgrade = state
+                .evidence_required_from_revision
+                .is_some_and(|start| index + 1 >= start);
+            if let Some(control) = event.get("control") {
+                if schema != SCHEMA || !after_upgrade {
+                    return Err(Error::Invalid);
+                }
+                let update = match control.as_str() {
+                    Some("pause") => Update::Pause,
+                    Some("resume") => Update::Resume,
+                    _ => return Err(Error::Invalid),
+                };
+                state.apply(update).map_err(|_| Error::Invalid)?;
+                continue;
+            }
             let role = ROLES
                 .iter()
                 .find(|r| event["role"] == r.id)
                 .ok_or(Error::Invalid)?;
             let to = event["to"].as_str().ok_or(Error::Invalid)?;
-            // A retry cannot predate the upgrade from the original 1.0 format.
-            let change = if schema == SCHEMA
-                && state
-                    .evidence_required_from_revision
-                    .is_some_and(|start| index + 1 >= start)
+            let change = if matches!(schema, "1.2" | SCHEMA)
+                && after_upgrade
                 && event["from"] == "failed"
                 && to == "running"
             {
@@ -293,7 +356,7 @@ impl Workflow {
                 }
             }
             state
-                .apply(role, change, &references)
+                .apply(Update::Role(role, change, references))
                 .map_err(|_| Error::Invalid)?;
         }
         let snapshot = state.snapshot(schema);
@@ -384,28 +447,30 @@ fn execute(args: &[&str]) -> Result<Value, Error> {
         let _lock = writer_lock(dir, true)?;
         return publish(dir, state);
     }
-    let change = match (*command, rest) {
+    let find_role = |id: &str| ROLES.iter().find(|r| r.id == id).ok_or(Error::Usage);
+    let request = match (*command, rest) {
         ("status", []) => None,
-        ("retry", [role, "--revision", n]) => Some((role, Change::Retry, n, &[][..])),
+        ("pause", ["--revision", n]) => Some((Update::Pause, n)),
+        ("resume", ["--revision", n]) => Some((Update::Resume, n)),
+        ("retry", [role, "--revision", n]) => {
+            Some((Update::Role(find_role(role)?, Change::Retry, vec![]), n))
+        }
         ("transition", [role, to, "--revision", n, args @ ..])
             if matches!(*to, "running" | "blocked" | "failed" | "passed") =>
         {
-            Some((role, Change::Transition(to), n, args))
+            let role = find_role(role)?;
+            let count = if *to == "passed" { role.gates.len() } else { 0 };
+            let refs = parse_evidence(args, count)?;
+            Some((Update::Role(role, Change::Transition(to), refs), n))
         }
         _ => return Err(Error::Usage),
     };
-    let change = if let Some((role, action, n, args)) = change {
-        let role = ROLES.iter().find(|r| r.id == *role).ok_or(Error::Usage)?;
+    let change = if let Some((update, n)) = request {
         let revision = n.parse::<usize>().map_err(|_| Error::Usage)?;
         if revision > MAX_HISTORY || revision.to_string() != *n {
             return Err(Error::Usage);
         }
-        let count = if matches!(action, Change::Transition("passed")) {
-            role.gates.len()
-        } else {
-            0
-        };
-        Some((role, action, revision, parse_evidence(args, count)?))
+        Some((update, revision))
     } else {
         None
     };
@@ -414,7 +479,7 @@ fn execute(args: &[&str]) -> Result<Value, Error> {
         return Err(Error::Io);
     }
     let path = dir.join("workflow.json");
-    let Some((role, action, revision, references)) = change else {
+    let Some((update, revision)) = change else {
         return Ok(Workflow::load(&path)?.1);
     };
     let _lock = writer_lock(dir, false)?;
@@ -425,7 +490,7 @@ fn execute(args: &[&str]) -> Result<Value, Error> {
     state
         .evidence_required_from_revision
         .get_or_insert(revision + 1);
-    state.apply(role, action, &references)?;
+    state.apply(update)?;
     publish(dir, state)
 }
 

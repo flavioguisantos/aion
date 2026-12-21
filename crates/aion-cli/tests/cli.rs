@@ -177,7 +177,7 @@ impl Project {
         let out = self.run(&[&["workflow"][..], args].concat(), status);
         assert!(out.stderr.is_empty());
         let v: Value = serde_json::from_slice(&out.stdout).unwrap();
-        assert_eq!(v["schema_version"], "1.2");
+        assert_eq!(v["schema_version"], "1.3");
         assert_eq!(v["scope"], "workflow.state");
         if status == 0 {
             assert_eq!(out.stdout, fs::read(path).unwrap());
@@ -211,6 +211,14 @@ impl Project {
     fn retry(&self, role: &str, revision: usize, status: i32, code: &str) -> Value {
         self.workflow(
             &["retry", "run", role, "--revision", &revision.to_string()],
+            status,
+            code,
+        )
+    }
+
+    fn control(&self, command: &str, revision: usize, status: i32, code: &str) -> Value {
+        self.workflow(
+            &[command, "run", "--revision", &revision.to_string()],
             status,
             code,
         )
@@ -464,6 +472,10 @@ fn workflow_rejects_inconsistent_evidence_and_cutoffs_during_replay() {
 
 fn legacy_workflow(mut snapshot: Value, version: &str) -> Value {
     snapshot["schema_version"] = serde_json::json!(version);
+    snapshot.as_object_mut().unwrap().remove("workflow_state");
+    if version == "1.2" {
+        return snapshot;
+    }
     snapshot
         .as_object_mut()
         .unwrap()
@@ -644,7 +656,7 @@ fn workflow_retries_failed_legacy_roles_and_preserves_the_evidence_boundary() {
     p.transition("architect", "running", 2, 0, "");
     let failed = p.transition("architect", "failed", 3, 0, "");
     let path = p.0.join("run/workflow.json");
-    for (version, cutoff) in [("1.0", 5), ("1.1", 1)] {
+    for (version, cutoff) in [("1.0", 5), ("1.1", 1), ("1.2", 1)] {
         let legacy = legacy_workflow(failed.clone(), version);
         let bytes = format!("{legacy}\n").into_bytes();
         fs::write(&path, &bytes).unwrap();
@@ -706,6 +718,133 @@ fn workflow_rejects_inconsistent_or_excess_retries_on_replay() {
 }
 
 #[test]
+fn workflow_pause_freezes_all_roles_until_resume() {
+    use serde_json::json;
+    let p = Project::new();
+    let init = p.workflow(&["init", "run", "--ui", "--database"], 0, "");
+    assert_eq!(init["workflow_state"], "active");
+    p.control("resume", 0, 1, "E-WORKFLOW-CONTROL");
+    p.transition("analyst", "running", 0, 0, "");
+    p.transition("analyst", "passed", 1, 0, "");
+    p.transition("architect", "running", 2, 0, "");
+    p.transition("architect", "passed", 3, 0, "");
+    p.transition("ux_designer", "running", 4, 0, "");
+    p.transition("ux_designer", "failed", 5, 0, "");
+    let active = p.transition("database_specialist", "running", 6, 0, "");
+    let paused = p.control("pause", 7, 0, "");
+    assert_eq!(paused["workflow_state"], "paused");
+    assert_eq!(paused["roles"], active["roles"]);
+    assert_eq!(
+        paused["history"][7],
+        json!({"control":"pause","revision":8})
+    );
+    assert_eq!(p.workflow(&["status", "run"], 0, ""), paused);
+
+    let stage = p.0.join("run/workflow.tmp");
+    fs::write(&stage, b"partial").unwrap();
+    p.control("resume", 7, 1, "E-WORKFLOW-REVISION");
+    p.control("pause", 8, 1, "E-WORKFLOW-CONTROL");
+    p.transition("database_specialist", "passed", 8, 1, "E-WORKFLOW-PAUSED");
+    p.retry("ux_designer", 8, 1, "E-WORKFLOW-PAUSED");
+    assert_eq!(fs::read(&stage).unwrap(), b"partial");
+    let resumed = p.control("resume", 8, 0, "");
+    assert!(!stage.exists());
+    assert_eq!(resumed["workflow_state"], "active");
+    assert_eq!(resumed["roles"], active["roles"]);
+    assert_eq!(
+        resumed["history"][8],
+        json!({"control":"resume","revision":9})
+    );
+    assert_eq!(
+        &resumed["history"].as_array().unwrap()[..7],
+        active["history"].as_array().unwrap()
+    );
+    p.transition("database_specialist", "passed", 9, 0, "");
+    let retried = p.retry("ux_designer", 10, 0, "");
+    assert_eq!(retried["roles"][2]["attempts"], 2);
+    assert_eq!(p.workflow(&["status", "run"], 0, ""), retried);
+}
+
+#[test]
+fn workflow_pause_upgrades_legacy_history_only_on_commit() {
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    p.transition("analyst", "passed", 1, 0, "");
+    p.transition("architect", "running", 2, 0, "");
+    let failed = p.transition("architect", "failed", 3, 0, "");
+    let retried = p.retry("architect", 4, 0, "");
+    let path = p.0.join("run/workflow.json");
+    for (version, state, cutoff) in [
+        ("1.0", &failed, 5),
+        ("1.1", &failed, 1),
+        ("1.2", &retried, 1),
+    ] {
+        let legacy = legacy_workflow(state.clone(), version);
+        let revision = legacy["history"].as_array().unwrap().len();
+        let bytes = format!("{legacy}\n").into_bytes();
+        fs::write(&path, &bytes).unwrap();
+        assert_eq!(p.run(&["workflow", "status", "run"], 0).stdout, bytes);
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        p.control("resume", revision, 1, "E-WORKFLOW-CONTROL");
+        p.control("pause", revision - 1, 1, "E-WORKFLOW-REVISION");
+        let paused = p.control("pause", revision, 0, "");
+        assert_eq!(paused["evidence_required_from_revision"], cutoff);
+        assert_eq!(paused["roles"], state["roles"]);
+        assert_eq!(
+            &paused["history"].as_array().unwrap()[..revision],
+            legacy["history"].as_array().unwrap()
+        );
+        p.control("resume", revision + 1, 0, "");
+        if revision == 4 {
+            p.retry("architect", 6, 0, "");
+        }
+        let passed = p.transition("architect", "passed", 7, 0, "");
+        assert_eq!(passed["history"][7]["evidence"][0]["reference"], "report");
+        assert_eq!(p.workflow(&["status", "run"], 0, ""), passed);
+    }
+}
+
+#[test]
+fn workflow_replay_rejects_invalid_controls_and_role_changes_during_pause() {
+    use serde_json::json;
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    let paused = p.control("pause", 0, 0, "");
+    let resumed = p.control("resume", 1, 0, "");
+    let running = p.transition("analyst", "running", 2, 0, "");
+    let reject = |bad: Value| {
+        fs::write(p.0.join("run/workflow.json"), format!("{bad}\n")).unwrap();
+        p.workflow(&["status", "run"], 1, "E-WORKFLOW-STATE");
+        p.control("resume", 1, 1, "E-WORKFLOW-STATE");
+    };
+    for version in ["1.0", "1.1", "1.2"] {
+        reject(legacy_workflow(resumed.clone(), version));
+    }
+    for (field, value) in [
+        ("/workflow_state", json!("paused")),
+        ("/history/0/control", json!("resume")),
+        ("/history/0/control", json!("cancel")),
+        ("/history/1/control", json!("pause")),
+        ("/history/1/revision", json!(3)),
+        ("/evidence_required_from_revision", json!(2)),
+    ] {
+        let mut bad = resumed.clone();
+        *bad.pointer_mut(field).unwrap() = value;
+        reject(bad);
+    }
+    let mut mixed = paused;
+    mixed["history"][0]["role"] = json!("analyst");
+    reject(mixed);
+    // Same final state and valid revision numbers, but the role started before resume.
+    let mut bad = running;
+    bad["history"].as_array_mut().unwrap().swap(1, 2);
+    bad["history"][1]["revision"] = json!(2);
+    bad["history"][2]["revision"] = json!(3);
+    reject(bad);
+}
+
+#[test]
 fn workflow_rejects_bad_arguments_and_existing_destinations() {
     let p = Project::new();
     for args in [
@@ -714,6 +853,10 @@ fn workflow_rejects_bad_arguments_and_existing_destinations() {
         &["init", "run", "--ui", "--ui"],
         &["init", "run", "--private-input"],
         &["status", "run", "--json"],
+        &["pause", "run"],
+        &["pause", "run", "--revision", "00"],
+        &["resume", "run", "private-input", "--revision", "0"],
+        &["resume", "run", "--revision", "0", "--evidence", "1=report"],
         &[
             "transition",
             "run",
@@ -827,6 +970,39 @@ fn workflow_honors_the_history_limit() {
 }
 
 #[test]
+fn workflow_pause_reserves_space_for_resume() {
+    use serde_json::json;
+    let p = Project::new();
+    let path = p.0.join("run/workflow.json");
+    let mut active = p.workflow(&["init", "run"], 0, "");
+    active["history"] = (1..=254)
+        .map(|revision| {
+            let control = if revision % 2 == 1 { "pause" } else { "resume" };
+            json!({"control":control,"revision":revision})
+        })
+        .collect();
+    active["revision"] = json!(254);
+    let bytes = format!("{active}\n");
+    fs::write(&path, &bytes).unwrap();
+    p.control("pause", 254, 0, "");
+    let full = p.control("resume", 255, 0, "");
+    assert_eq!(p.workflow(&["status", "run"], 0, ""), full);
+    p.control("pause", 256, 1, "E-WORKFLOW-LIMIT");
+
+    fs::write(&path, &bytes).unwrap();
+    let mut bad = p.transition("analyst", "running", 254, 0, "");
+    p.control("pause", 255, 1, "E-WORKFLOW-LIMIT");
+    bad["workflow_state"] = json!("paused");
+    bad["revision"] = json!(256);
+    bad["history"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"revision":256,"control":"pause"}));
+    fs::write(&path, format!("{bad}\n")).unwrap();
+    p.workflow(&["status", "run"], 1, "E-WORKFLOW-STATE");
+}
+
+#[test]
 fn workflow_recovers_interrupted_writes_only_under_lock_and_after_validation() {
     let p = Project::new();
     let init = p.workflow(&["init", "run"], 0, "");
@@ -840,6 +1016,7 @@ fn workflow_recovers_interrupted_writes_only_under_lock_and_after_validation() {
     fs::write(&tmp, b"partial").unwrap();
     let args = ["transition", "run", "analyst", "running", "--revision", "0"];
     p.workflow(&args, 1, "E-WORKFLOW-BUSY");
+    p.control("pause", 0, 1, "E-WORKFLOW-BUSY");
     assert_eq!(p.workflow(&["status", "run"], 0, ""), init);
     drop(lock);
     p.workflow(
@@ -861,10 +1038,11 @@ fn workflow_allows_one_writer_per_revision() {
     let p = Project::new();
     p.workflow(&["init", "run"], 0, "");
     let children: Vec<_> = (0..6)
-        .map(|_| {
-            Command::new(env!("CARGO_BIN_EXE_aion"))
-                .current_dir(&p.0)
-                .args([
+        .map(|index| {
+            let args = if index % 2 == 0 {
+                &["workflow", "pause", "run", "--revision", "0"][..]
+            } else {
+                &[
                     "workflow",
                     "transition",
                     "run",
@@ -872,7 +1050,11 @@ fn workflow_allows_one_writer_per_revision() {
                     "running",
                     "--revision",
                     "0",
-                ])
+                ]
+            };
+            Command::new(env!("CARGO_BIN_EXE_aion"))
+                .current_dir(&p.0)
+                .args(args)
                 .stdout(std::process::Stdio::piped())
                 .spawn()
                 .unwrap()

@@ -2,7 +2,7 @@
 
 Status — Accepted for experimental manual tracking (E24)
 
-This record describes the original version 1.0 state and transition contract. Current commands also follow [ADR-0036 for evidence](0036-workflow-evidence.md) and [ADR-0037 for retries](0037-workflow-retry.md).
+This record describes the original version 1.0 state and transition contract. Current commands also follow [ADR-0036 for evidence](0036-workflow-evidence.md), [ADR-0037 for retries](0037-workflow-retry.md) and [ADR-0038 for pausing and resuming a workflow](0038-workflow-pause.md).
 
 ## Decision
 
@@ -17,7 +17,7 @@ This record describes the original version 1.0 state and transition contract. Cu
 | `blocked` | `running` |
 | `skipped`, `failed`, `passed` | None |
 
-`passed` records the operator's attestation that the role met its gates. The CLI verifies the order of role transitions. Gate evidence, external approvals, retries after failure, workflow-wide pause and cancellation, cost controls, model calls and agent execution are future work.
+`passed` records the operator's attestation that the role met its gates. The CLI verifies the order of role transitions. Gate evidence, external approvals, retries after failure, workflow-wide pause and cancellation, cost controls, model calls and agent execution are outside E24.
 
 ## JSON contract
 

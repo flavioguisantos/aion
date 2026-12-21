@@ -403,3 +403,13 @@ O executável E26 preservou os bytes em `status` para os estados reais 1.0 e 1.1
 ## Registro 45 · 2026-12-21 · Codex · Fechamento E26
 
 [CI de d5589f9](https://github.com/flavioguisantos/aion/actions/runs/50860802895) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. No teste concorrente local, doze comandos `retry` disputaram a mesma revisão. Um foi gravado e consumiu uma tentativa, e os outros onze foram recusados. O histórico local permite validar a consistência das transições e dos contadores. M5 parcial. Próxima ação, delimitar pausa e retomada do fluxo inteiro conforme §27.2.
+
+## Registro 46 · 2026-12-21 · Codex · E27
+
+Conferidos memória 86, controle, §§0/15/27 e D13. E27 aberta e delegada ao GPT-6.3 Astra com esforço alto (`high`) para implementar pausa e retomada manual do fluxo e validar a migração, o replay e a concorrência. O escopo cobre o estado persistente local e o bloqueio de mudanças de papéis durante a pausa.
+
+Definidos `workflow pause` e `workflow resume`, eventos de controle na mesma sequência de revisão dos eventos dos papéis e estado 1.3. Uma pausa só pode ser gravada se restar espaço para a retomada no histórico. Estados reais 1.0, 1.1 e 1.2 preparados para validar a migração. `git ls-remote` confirmou d374df3 em origin/main.
+
+Confirmada a [CI de fechamento da E26](https://github.com/flavioguisantos/aion/actions/runs/50861663666) e a execução do GPT-6.3 Astra com esforço alto. Revisados a CLI, o replay, os testes e os contratos no README, nas ADRs 0035–0038 e em §27.2. `tests/ci.ps1` com Python 3.13 e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, contratos e respectivamente 70 e 73 testes Rust. A suíte Windows rodou com autorização para o hard link do teste MCP. O cache incremental usou cópias.
+
+Os estados reais 1.0, 1.1 e 1.2 preservaram os bytes em `status` e migraram para 1.3 na primeira pausa. Conferidos revisão, histórico, exigência de evidências, papéis e contadores após a retomada. Em doze disputas locais entre `pause` e o início de um papel na mesma revisão, apenas um comando gravou em cada disputa. Os testes cobrem mudanças recusadas durante a pausa, controles inválidos no replay e a reserva do último evento para `resume`. ARM64, Docker e kind ficam para a CI remota.

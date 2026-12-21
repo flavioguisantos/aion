@@ -25,6 +25,8 @@ A E25 exige uma referência local para cada gate ao marcar um papel como `passed
 
 A E26 acrescenta `aion workflow retry` para reabrir manualmente um papel após falha. Cada papel tem até três tentativas, incluindo a inicial. Retomar um papel bloqueado continua a tentativa atual. A CLI registra cada reabertura e reconstrói os contadores a partir do histórico. [Contrato E26](../../docs/adr/0037-workflow-retry.md)
 
+A E27 acrescenta `aion workflow pause` e `aion workflow resume` para controlar o fluxo inteiro. A pausa persiste no histórico e suspende transições e novas tentativas dos papéis até a retomada. O estado e o contador de cada papel são preservados. [Contrato E27](../../docs/adr/0038-workflow-pause.md)
+
 Antes de executar, mapear requisitos, produtos, destinos, arquivos afetados e riscos aos papéis da seção 8. Registrar no fluxo os papéis selecionados e dispensados, motivos, dependências, entregas, permissões e orçamento. Reavaliar a seleção ao mudar o escopo. Enviar a cada agente apenas os artefatos necessários.
 
 - Acionar **Designer UX/UI** ao criar ou alterar telas, navegação, interações ou acessibilidade. Entregar os fluxos ao Desenvolvedor e os cenários ao QA.

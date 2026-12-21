@@ -2,6 +2,8 @@
 
 Status — Accepted for experimental manual tracking (E26)
 
+[ADR-0038](0038-workflow-pause.md) adds workflow controls and describes the current state format and upgrade path.
+
 ## Decision
 
 `aion workflow retry DIR ROLE --revision N` reopens one `failed` role as `running`. Use the current revision after reviewing the failure. A separate command keeps a request to start or resume work from silently consuming a retry. The command only records the decision. It launches no agents, grants no permissions and incurs no model costs.

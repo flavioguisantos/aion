@@ -49,7 +49,17 @@ aion workflow retry my-workflow architect --revision 4
 aion workflow transition my-workflow architect passed --revision 5 --evidence 1=design-review
 ```
 
-Each role gets three attempts including its first start. Check `roles[].attempts` in `status` for the count. Resume a `blocked` role with `transition` to `running` on the same attempt. All commands track manual decisions and leave execution to the operator. [Retry contract and older workflows](docs/adr/0037-workflow-retry.md)
+Each role gets three attempts including its first start. Check `roles[].attempts` in `status` for the count. Resume a `blocked` role with `transition` to `running` on the same attempt. [Retry contract](docs/adr/0037-workflow-retry.md)
+
+To pause the entire workflow, use the current revision from `status`. In this example the revision is 6 after the architect passes. While `workflow_state` is `paused`, you can read `status` but the CLI rejects `transition` and `retry`.
+
+```sh
+aion workflow pause my-workflow --revision 6
+aion workflow status my-workflow
+aion workflow resume my-workflow --revision 7
+```
+
+The workflow is now `active` at revision 8. Pausing and resuming preserve all role states, attempts and evidence. These commands track manual decisions and leave processes and agents untouched. [Pause contract and older workflows](docs/adr/0038-workflow-pause.md)
 
 ### Read-only MCP server
 
