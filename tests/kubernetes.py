@@ -89,6 +89,38 @@ def eventually(operation, accepted, seconds=25):
         time.sleep(0.5)
 
 
+def parse_logs(raw):
+    try:
+        return [json.loads(line) for line in raw.splitlines()]
+    except json.JSONDecodeError:
+        return []
+
+
+def collect_shutdown_logs(kubectl, name, listening, streamed):
+    def complete(events):
+        if len(events) != 3 or events[0] != listening or events[2] != {"event": "stopped"}:
+            return False
+        draining = events[1]
+        return (isinstance(draining, dict) and draining.get("event") == "draining"
+                and type(draining.get("active")) is int and draining["active"] >= 0)
+
+    def snapshot():
+        followed = streamed.read_text(errors="replace")
+        events = parse_logs(followed)
+        if complete(events):
+            return {"events": events}
+        diagnostic = {"pod": name, "followed": followed}
+        try:
+            raw = kubectl("logs", name, "--container=server", timeout=5)
+        except AssertionError as error:
+            return {**diagnostic, "kubectl_error": str(error)}
+        except subprocess.TimeoutExpired as error:
+            return {**diagnostic, "kubectl_error": str(error), "stdout": error.stdout, "stderr": error.stderr}
+        return {**diagnostic, "snapshot": raw, "events": parse_logs(raw)}
+
+    return eventually(snapshot, lambda result: complete(result.get("events", [])))["events"]
+
+
 def verify_metrics(on_node, node, pid, pod_ip):
     curl = ("curl", "-q", "--noproxy", "*", "--silent", "--show-error", "--max-time", "3")
     in_pod_network = ("nsenter", "--target", str(pid), "--net")
@@ -127,9 +159,12 @@ def lifecycle(root, archive):
     def on_node(*args, **kwargs):
         return invoke("docker", "exec", "-i", node, *args, **kwargs)
 
+    def kubectl_command(*args):
+        return ("docker", "exec", "-i", node, "kubectl", "--kubeconfig=/etc/kubernetes/admin.conf",
+                f"--namespace={NAMESPACE}", *args)
+
     def kubectl(*args, **kwargs):
-        return on_node("kubectl", "--kubeconfig=/etc/kubernetes/admin.conf",
-                       f"--namespace={NAMESPACE}", *args, **kwargs)
+        return invoke(*kubectl_command(*args), **kwargs)
 
     def get(*args):
         return json.loads(kubectl("get", *args, "-o", "json"))
@@ -137,6 +172,7 @@ def lifecycle(root, archive):
     document = archive.with_name("kubernetes.json")
     bundle = document.read_text()
     logs = {}
+    streams = {}
     check(cluster not in invoke("kind", "get", "clusters").splitlines(), cluster)
     try:
         invoke("kind", "create", "cluster", "--name", cluster, "--image", NODE_IMAGE,
@@ -198,6 +234,14 @@ def lifecycle(root, archive):
                                "--retry", "3", "--retry-connrefused", "--max-time", "3",
                                "--fail", "--silent", "--show-error", f"http://{service_ip}:{PORT}{path}")
             check(json.loads(response) == {"status": "ok"}, response)
+        for name, initial in logs.items():
+            # Start following while the container and its log file are still available.
+            captured = root / f"{name}.log"
+            with captured.open("wb") as output:
+                collector = subprocess.Popen(kubectl_command("logs", name, "--follow", "--container=server"),
+                                             stdin=subprocess.DEVNULL, stdout=output)
+            streams[name] = collector, captured
+            eventually(lambda: captured.read_text(errors="replace"), lambda raw: parse_logs(raw) == initial)
         kubectl("scale", f"deployment/{APP}", "--replicas=0")
         for name in logs:
             result = eventually(
@@ -205,8 +249,7 @@ def lifecycle(root, archive):
                 lambda state: "terminated" in state,
             )["terminated"]
             check(result["exitCode"] == 0 and result["reason"] == "Completed", result)
-            logs[name] = [json.loads(line) for line in kubectl("logs", name).splitlines()]
-            check([line["event"] for line in logs[name]] == ["listening", "draining", "stopped"], logs[name])
+            logs[name] = collect_shutdown_logs(kubectl, name, logs[name][0], streams[name][1])
 
         print("kind validated three replicas, Service traffic, per-Pod metrics, cgroup v2 bounds and SIGTERM", flush=True)
         return {"replicas": len(pods), "ready_endpoints": sorted(addresses), "cgroups": limits, "logs": logs,
@@ -219,7 +262,13 @@ def lifecycle(root, archive):
         print(f"Pod diagnostics exit code {diagnostic.returncode}", flush=True)
         raise
     finally:
-        invoke("kind", "delete", "cluster", "--name", cluster, "--kubeconfig", kubeconfig, timeout=90)
+        try:
+            invoke("kind", "delete", "cluster", "--name", cluster, "--kubeconfig", kubeconfig, timeout=90)
+        finally:
+            for collector, _ in streams.values():
+                if collector.poll() is None:
+                    collector.kill()
+                collector.wait(timeout=5)
 
 
 def main():
