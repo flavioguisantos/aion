@@ -31,6 +31,8 @@ A E28 acrescenta `aion workflow cancel` para encerrar manualmente um fluxo ativo
 
 A E29 acrescenta `--artifact` na transição para `passed`. O operador pode associar uma referência opcional a cada entrega planejada do papel. A CLI guarda as referências no mesmo evento que as evidências obrigatórias dos gates e trata os identificadores como dados locais. [Contrato E29](../../docs/adr/0040-workflow-artifacts.md)
 
+A E30 acrescenta `aion workflow report` para consultar o estado do fluxo e, por papel, o resultado, as tentativas, as evidências dos gates e as referências das entregas. O relatório é derivado do histórico validado e a consulta preserva o arquivo de estado. [Contrato E30](../../docs/adr/0041-workflow-report.md)
+
 Antes de executar, mapear requisitos, produtos, destinos, arquivos afetados e riscos aos papéis da seção 8. Registrar no fluxo os papéis selecionados e dispensados, motivos, dependências, entregas, permissões e orçamento. Reavaliar a seleção ao mudar o escopo. Enviar a cada agente apenas os artefatos necessários.
 
 - Acionar **Designer UX/UI** ao criar ou alterar telas, navegação, interações ou acessibilidade. Entregar os fluxos ao Desenvolvedor e os cenários ao QA.

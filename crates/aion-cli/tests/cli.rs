@@ -193,6 +193,21 @@ impl Project {
         v
     }
 
+    fn workflow_report(&self) -> Value {
+        let path = self.0.join("run/workflow.json");
+        let before = fs::read(&path).unwrap();
+        let out = self.run(&["workflow", "report", "run"], 0);
+        assert!(out.stderr.is_empty());
+        assert_eq!(before, fs::read(path).unwrap());
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["scope"], "workflow.report");
+        assert_eq!(report["schema_version"], "1.0");
+        assert_eq!(report["manual_only"], true);
+        assert_eq!(report["permissions"], serde_json::json!([]));
+        assert!(report.get("history").is_none());
+        report
+    }
+
     fn transition(&self, role: &str, to: &str, revision: usize, status: i32, code: &str) -> Value {
         let revision = revision.to_string();
         let mut args = vec!["transition", "run", role, to, "--revision", &revision];
@@ -632,6 +647,170 @@ fn legacy_workflow(mut snapshot: Value, version: &str) -> Value {
         }
     }
     snapshot
+}
+
+#[test]
+fn workflow_report_joins_the_plan_with_passes_and_sparse_references_after_retry() {
+    use serde_json::json;
+    let p = Project::new();
+    let init = p.workflow(&["init", "run", "--ui"], 0, "");
+    let initial = p.workflow_report();
+    assert_eq!(initial["revision"], 0);
+    assert_eq!(initial["workflow_state"], "active");
+    let roles = initial["roles"].as_array().unwrap();
+    assert_eq!(roles.len(), 9);
+    for (role, plan) in roles.iter().zip(init["roles"].as_array().unwrap()) {
+        for key in ["role", "selected", "state", "attempts"] {
+            assert_eq!(role[key], plan[key]);
+        }
+        assert_eq!(role.get("passed_revision"), Some(&Value::Null));
+        for key in ["gates", "deliverables"] {
+            let items: Vec<_> = plan[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .enumerate()
+                .map(|(i, text)| json!({"index": i + 1, "description": text, "reference": null}))
+                .collect();
+            assert_eq!(role[key], json!(items));
+        }
+    }
+
+    p.transition("analyst", "running", 0, 0, "");
+    p.transition("analyst", "failed", 1, 0, "");
+    p.retry("analyst", 2, 0, "");
+    p.workflow(
+        &[
+            "transition",
+            "run",
+            "analyst",
+            "passed",
+            "--revision",
+            "3",
+            "--artifact",
+            "3=questions",
+            "--evidence",
+            "2=decisions",
+            "--artifact",
+            "1=cases",
+            "--evidence",
+            "1=review",
+        ],
+        0,
+        "",
+    );
+    p.transition("architect", "running", 4, 0, "");
+    p.transition("architect", "passed", 5, 0, "");
+    p.control("pause", 6, 0, "");
+    let paused = p.workflow_report();
+    assert_eq!(paused["state_schema_version"], "1.5");
+    assert_eq!(paused["revision"], 7);
+    assert_eq!(paused["workflow_state"], "paused");
+    let analyst = &paused["roles"][0];
+    assert_eq!(analyst["state"], "passed");
+    assert_eq!(analyst["attempts"], 2);
+    assert_eq!(analyst["passed_revision"], 4);
+    assert_eq!(analyst["gates"][0]["reference"], "review");
+    assert_eq!(analyst["gates"][1]["reference"], "decisions");
+    assert_eq!(analyst["deliverables"][0]["reference"], "cases");
+    assert_eq!(
+        analyst["deliverables"][1].get("reference"),
+        Some(&Value::Null)
+    );
+    assert_eq!(analyst["deliverables"][2]["reference"], "questions");
+    let architect = &paused["roles"][1];
+    assert_eq!(architect["passed_revision"], 6);
+    assert_eq!(architect["gates"][0]["reference"], "report");
+    assert_eq!(architect["deliverables"], roles[1]["deliverables"]);
+    assert_eq!(paused["roles"][2], roles[2]);
+}
+
+#[test]
+fn workflow_report_reads_legacy_attempts_and_distinguishes_passes_without_evidence() {
+    use serde_json::json;
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    p.transition("analyst", "passed", 1, 0, "");
+    let running = p.transition("architect", "running", 2, 0, "");
+    let path = p.0.join("run/workflow.json");
+    for version in ["1.4", "1.3", "1.2", "1.1", "1.0"] {
+        let legacy = legacy_workflow(running.clone(), version);
+        fs::write(&path, format!("{legacy}\n")).unwrap();
+        let report = p.workflow_report();
+        assert_eq!(report["state_schema_version"], version);
+        assert_eq!(report["workflow_state"], "active");
+        let roles = &report["roles"];
+        assert_eq!(roles[0]["attempts"], 1);
+        assert_eq!(roles[0]["passed_revision"], 2);
+        let evidence = if version == "1.0" {
+            Value::Null
+        } else {
+            json!("report")
+        };
+        assert_eq!(roles[0]["gates"][0].get("reference"), Some(&evidence));
+        assert_eq!(roles[1]["state"], "running");
+        assert_eq!(roles[1]["attempts"], 1);
+        assert_eq!(roles[1].get("passed_revision"), Some(&Value::Null));
+    }
+    p.transition("architect", "passed", 3, 0, "");
+    let upgraded = p.workflow_report();
+    assert_eq!(upgraded["state_schema_version"], "1.5");
+    assert_eq!(upgraded["roles"][0]["passed_revision"], 2);
+    assert_eq!(
+        upgraded["roles"][0]["gates"][0].get("reference"),
+        Some(&Value::Null)
+    );
+    assert_eq!(upgraded["roles"][1]["gates"][0]["reference"], "report");
+}
+
+#[test]
+fn workflow_report_is_deterministic_and_reads_only_the_committed_canceled_snapshot() {
+    let p = Project::new();
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    let canceled = legacy_workflow(p.control("cancel", 1, 0, ""), "1.4");
+    let dir = p.0.join("run");
+    fs::write(dir.join("workflow.json"), format!("{canceled}\n")).unwrap();
+    fs::remove_file(dir.join("workflow.lock")).unwrap();
+    fs::write(dir.join("workflow.tmp"), b"partial").unwrap();
+    let report = p.workflow_report();
+    assert_eq!(report["state_schema_version"], "1.4");
+    assert_eq!(report["revision"], 2);
+    assert_eq!(report["workflow_state"], "canceled");
+    assert_eq!(report["roles"][0]["state"], "running");
+    let repeated = p.run(&["workflow", "report", "run"], 0);
+    assert_eq!(repeated.stdout, format!("{report}\n").as_bytes());
+    assert_eq!(fs::read(dir.join("workflow.tmp")).unwrap(), b"partial");
+    assert_eq!(fs::read_dir(dir).unwrap().count(), 2);
+}
+
+#[test]
+fn workflow_report_rejects_bad_arguments_missing_storage_and_inconsistent_history() {
+    let p = Project::new();
+    let reject = |args: &[&str], status, code: &str| {
+        let out = p.run(&[&["workflow", "report"][..], args].concat(), status);
+        assert!(out.stderr.is_empty());
+        assert!(!String::from_utf8_lossy(&out.stdout).contains("private-input"));
+        let error: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(error["scope"], "workflow.report");
+        assert_eq!(error["schema_version"], "1.0");
+        assert_eq!(error["diagnostics"][0]["code"], code);
+        assert!(error.get("roles").is_none());
+    };
+    reject(&[], 2, "E-USAGE-001");
+    reject(&["private-input", "--revision", "0"], 2, "E-USAGE-001");
+    reject(&["private-input"], 3, "E-WORKFLOW-IO");
+    assert_eq!(fs::read_dir(&p.0).unwrap().count(), 0);
+    p.workflow(&["init", "run"], 0, "");
+    p.transition("analyst", "running", 0, 0, "");
+    let mut bad = p.transition("analyst", "passed", 1, 0, "");
+    bad["history"][1]["evidence"][1]["gate"] = serde_json::json!(1);
+    let path = p.0.join("run/workflow.json");
+    let bytes = format!("{bad}\n").into_bytes();
+    fs::write(&path, &bytes).unwrap();
+    reject(&["run"], 1, "E-WORKFLOW-STATE");
+    assert_eq!(fs::read(path).unwrap(), bytes);
 }
 
 #[test]

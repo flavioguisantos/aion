@@ -6,6 +6,8 @@ Status — Accepted for experimental manual tracking (E29)
 
 When marking a role `passed`, an operator can record which artifact corresponds to each planned deliverable. Reviewers can then find the work product and the evidence used to assess it in the same history event.
 
+Use the [workflow report](0041-workflow-report.md) to see each reference next to the corresponding gate or deliverable.
+
 ```sh
 aion workflow transition DIR analyst passed --revision 1 --artifact 3=questions --evidence 2=decisions --artifact 1=cases --evidence 1=review
 ```

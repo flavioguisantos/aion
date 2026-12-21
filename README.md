@@ -53,7 +53,7 @@ aion workflow transition my-workflow architect passed --revision 5 --evidence 1=
 
 Each role gets three attempts including its first start. Check `roles[].attempts` in `status` for the count. Resume a `blocked` role with `transition` to `running` on the same attempt. [Retry contract](docs/adr/0037-workflow-retry.md)
 
-To pause the entire workflow, use the current revision from `status`. In this example the revision is 6 after the architect passes. While `workflow_state` is `paused`, you can read `status` but the CLI rejects `transition` and `retry`.
+To pause the entire workflow, use the current revision from `status`. In this example the revision is 6 after the architect passes. While `workflow_state` is `paused`, you can read `status` and `report` but the CLI rejects `transition` and `retry`.
 
 ```sh
 aion workflow pause my-workflow --revision 6
@@ -68,9 +68,12 @@ To end tracking permanently, cancel the workflow at its current revision. You ca
 ```sh
 aion workflow cancel my-workflow --revision 8
 aion workflow status my-workflow
+aion workflow report my-workflow
 ```
 
-The example ends at revision 9 with `workflow_state` set to `canceled`. Only `status` remains available. It shows the complete history and the last recorded state of each role. These controls leave processes and agents untouched. Start new work in a new directory. [Cancellation contract](docs/adr/0039-workflow-cancel.md)
+The example ends at revision 9 with `workflow_state` set to `canceled`. You can still read the complete history with `status` and review results by role with `report`. These controls leave processes and agents untouched. Start new work in a new directory. [Cancellation contract](docs/adr/0039-workflow-cancel.md)
+
+Run `aion workflow report DIR` at any revision to see the nine roles, their states and attempts, and each planned gate or deliverable alongside its recorded ID. In this example, the analyst's second deliverable shows `criteria-v1` and the architect has two attempts with `passed_revision` 6. A `null` reference means no ID was recorded. The report reads the committed snapshot without changing it or opening any referenced material. [Report fields and legacy workflows](docs/adr/0041-workflow-report.md)
 
 ### Read-only MCP server
 

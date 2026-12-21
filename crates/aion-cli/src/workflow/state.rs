@@ -12,6 +12,7 @@ const MAX_HISTORY: usize = 256;
 const MAX_BYTES: usize = 65_536;
 const MAX_ATTEMPTS: u8 = 3;
 pub(crate) const SCHEMA: &str = "1.5";
+pub(crate) const REPORT_SCHEMA: &str = "1.0";
 
 fn supports_cancel(schema: &str) -> bool {
     matches!(schema, "1.4" | SCHEMA)
@@ -205,6 +206,36 @@ enum WorkflowState {
     Canceled,
 }
 
+impl WorkflowState {
+    fn as_str(&self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Paused => "paused",
+            Self::Canceled => "canceled",
+        }
+    }
+}
+
+// Join by plan position because artifact references can omit any deliverable.
+fn report_items(planned: &Value, references: &Value, position: &str) -> Value {
+    planned
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(i, description)| {
+            let index = i + 1;
+            let reference = references
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|item| item[position] == index)
+                .map(|item| &item["reference"]);
+            json!({"index": index, "description": description, "reference": reference})
+        })
+        .collect()
+}
+
 struct Workflow {
     plan: Plan,
     state: WorkflowState,
@@ -248,11 +279,7 @@ impl Workflow {
             snapshot["evidence_required_from_revision"] = json!(start);
         }
         if supports_controls(schema) {
-            snapshot["workflow_state"] = json!(match self.state {
-                WorkflowState::Active => "active",
-                WorkflowState::Paused => "paused",
-                WorkflowState::Canceled => "canceled",
-            });
+            snapshot["workflow_state"] = json!(self.state.as_str());
         }
         if supports_retries(schema) {
             snapshot["max_attempts_per_role"] = json!(MAX_ATTEMPTS);
@@ -261,6 +288,37 @@ impl Workflow {
             }
         }
         snapshot
+    }
+
+    fn report(&self, state_schema: &Value) -> Value {
+        let mut roles = Vec::new();
+        for (role, attempts) in self.plan.roles.iter().zip(self.attempts) {
+            // Passing is terminal for a role, even across retries and controls.
+            let pass = self
+                .history
+                .iter()
+                .find(|event| event["role"] == role["role"] && event["to"] == "passed")
+                .unwrap_or(&Value::Null);
+            roles.push(json!({
+                "role": role["role"],
+                "selected": role["selected"],
+                "state": role["state"],
+                "attempts": attempts,
+                "passed_revision": pass["revision"],
+                "gates": report_items(&role["gates"], &pass["evidence"], "gate"),
+                "deliverables": report_items(&role["deliverables"], &pass["artifacts"], "deliverable"),
+            }));
+        }
+        json!({
+            "schema_version": REPORT_SCHEMA,
+            "scope": "workflow.report",
+            "state_schema_version": state_schema,
+            "manual_only": true,
+            "permissions": [],
+            "revision": self.history.len(),
+            "workflow_state": self.state.as_str(),
+            "roles": roles,
+        })
     }
 
     fn apply(&mut self, update: Update<'_>) -> Result<(), Error> {
@@ -528,7 +586,7 @@ fn execute(args: &[&str]) -> Result<Value, Error> {
     }
     let find_role = |id: &str| ROLES.iter().find(|r| r.id == id).ok_or(Error::Usage);
     let request = match (*command, rest) {
-        ("status", []) => None,
+        ("status" | "report", []) => None,
         ("pause", ["--revision", n]) => Some((Update::Pause, n)),
         ("resume", ["--revision", n]) => Some((Update::Resume, n)),
         ("cancel", ["--revision", n]) => Some((Update::Cancel, n)),
@@ -564,7 +622,12 @@ fn execute(args: &[&str]) -> Result<Value, Error> {
     }
     let path = dir.join("workflow.json");
     let Some((update, revision)) = change else {
-        return Ok(Workflow::load(&path)?.1);
+        let (state, snapshot) = Workflow::load(&path)?;
+        return Ok(if *command == "report" {
+            state.report(&snapshot["schema_version"])
+        } else {
+            snapshot
+        });
     };
     let _lock = writer_lock(dir, false)?;
     let (mut state, _) = Workflow::load(&path)?;

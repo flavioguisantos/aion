@@ -455,3 +455,15 @@ Revisados o README e as ADRs 0035–0040. Os 13 comandos do README passaram no W
 ## Registro 51 · 2026-12-21 · Codex · Fechamento E29
 
 [CI de c18a39f](https://github.com/flavioguisantos/aion/actions/runs/50870106823) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. O histórico associa identificadores opcionais às entregas planejadas, junto às evidências de gates. O operador mantém e revisa o conteúdo dos artefatos. M5 parcial. Próxima ação, delimitar um relatório local de auditoria do fluxo para consultar resultados, evidências e entregas por papel conforme §27.2.
+
+## Registro 52 · 2026-12-21 · Codex · E30
+
+Conferidos memória 101, controle, §§0/15/27 e D13. E30 aberta e delegada ao GPT-6.3 Astra com esforço alto (`high`) para implementar o relatório local de auditoria e validar a projeção de resultados, evidências e entregas por papel a partir do histórico existente.
+
+Definido `workflow report` como consulta JSON independente, derivada do replay do estado sem gravação ou migração. Preparados estados reais 1.0 a 1.5, incluindo um cancelado com evidências, artefato, tentativa adicional e pausa. `git ls-remote` confirmou 28b9815 em origin/main e a API pública confirmou a [CI de fechamento da E29](https://github.com/flavioguisantos/aion/actions/runs/50870978649).
+
+Confirmada a execução do GPT-6.3 Astra com esforço alto. Revisados a projeção, o despacho da CLI, a compatibilidade da leitura e os diagnósticos. Passaram quatro testes focados de relatório. `tests/ci.ps1` com Python 3.13 e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, contratos e respectivamente 81 e 84 testes Rust. A suíte Windows rodou com autorização para o hard link do teste MCP. O cache incremental usou cópias.
+
+Os estados reais 1.0 a 1.5 produziram relatórios determinísticos dos nove papéis. Foram conferidos revisão, estado, tentativas, aprovações, evidências, entregas e artefatos. A consulta preservou os arquivos e seus horários de modificação, inclusive sem arquivo de lock. Doze consultas concorrentes com uma pausa refletiram revisões completas. ARM64, Docker e kind ficam para a CI remota.
+
+Revisados README, ADRs 0040–0041 e índice. Passaram os 14 comandos do exemplo no executável Windows. O JSON do analista correspondeu ao exemplo da ADR, e o relatório final mostrou o cancelamento na revisão 9 com duas tentativas do arquiteto.
