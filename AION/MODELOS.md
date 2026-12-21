@@ -28,7 +28,7 @@ Em cada nova linha do controle, incluir ID, objetivo, complexidade, criticidade,
 
 ## Tarefas abertas e planejamento
 
-E22 é a próxima tarefa cadastrada. As demais linhas orientam a divisão futura dos [marcos](plano/29_ROADMAP.md). Reavaliar cada recorte antes de executá-lo.
+E22 é a última tarefa publicada. As linhas de M5 a M11 orientam a divisão futura dos [marcos](plano/29_ROADMAP.md). Reavaliar cada recorte antes de executá-lo.
 
 | Escopo | Complexidade / criticidade | Modelo | Esforço | Motivo |
 |---|---|---|---|---|

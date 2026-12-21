@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 64 · 2026-12-21 · M5 parcial, E22 validada localmente · [Registro 36](HISTORICO.md)**
+**Revisão 66 · 2026-12-21 · M5 parcial, E22 publicada · [Registro 37](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -31,7 +31,7 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E19 publicada em 3b6a9b6 · M4** — [Kubernetes local](../docs/adr/0017-local-kubernetes.md). CI aprovada, com Service, três réplicas, limites e saída limpa testados no kind amd64.
 - **E20 publicada em 157beb1 e baf6a28 · M4 experimental concluído** — [Métricas de aplicação](../docs/adr/0017-local-kubernetes.md#application-metrics) confirmadas nas três réplicas no kind amd64. [Aceite](plano/29_ROADMAP.md#aceite-experimental-de-m4-em-2026-12-20).
 - **E21 publicada em 0f5918d · M5 parcial** — [Base MCP stdio](../docs/adr/0006-mcp-boundary.md) com três ferramentas sobre dados embutidos e duas revisões do protocolo. CI aprovada no Windows e nos dois Linux.
-- **Tarefa ativa E22 · M5** — [Inspeção de projeto por MCP](../docs/adr/0006-mcp-boundary.md#workspace-snapshot) validada no Windows e no Ubuntu isolado. Publicação e CI remota pendentes. Execução por GPT-6.3 Astra com esforço xhigh conforme [D13](MODELOS.md).
+- **E22 publicada em aae1972 · M5 parcial** — [Inspeção de projeto por MCP](../docs/adr/0006-mcp-boundary.md#workspace-snapshot) de um manifesto por workspace autorizado. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50803126493) no Windows, Linux amd64 e arm64 e índice OCI. Próxima ação, delimitar o próximo recorte do [M5](plano/29_ROADMAP.md).
 
 ## Regra permanente D13 — seleção automática por tarefa
 
