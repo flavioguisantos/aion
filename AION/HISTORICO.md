@@ -363,3 +363,9 @@ A [CI do fechamento E23](https://github.com/flavioguisantos/aion/actions/runs/50
 Confirmada a execução de GPT-6.3 Astra com esforço alto. Revisados despacho, reutilização do plano, armazenamento, replay canônico, transições e testes CLI. Os testes focados do subagente passaram dez casos de workflow no Windows e onze no Ubuntu, após repetir o acesso WSL com autorização por E_ACCESSDENIED. O Cargo usou cópias no cache incremental Windows quando hard links ficaram indisponíveis.
 
 `tests/ci.ps1` com Python 3.13 e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, respectivamente 58 e 61 testes Rust, e os contratos existentes. O exemplo do README passou no executável Windows. Os testes cobrem grafo completo, transições inválidas, revisão obsoleta, escrita concorrente, recuperação de temporário parcial, limite de histórico e recusa de estado malformado. A recuperação foi simulada. Queda de energia e encerramento forçado real não foram testados. ARM64, Docker e kind ficam para a CI.
+
+`git diff --cached --check` passou. Push de 3bbbe87 para origin/main confirmado por `git ls-remote`. A [CI da E24](https://github.com/flavioguisantos/aion/actions/runs/50807908972) está em andamento.
+
+## Registro 41 · 2026-12-21 · Codex · Fechamento E24
+
+[CI de 3bbbe87](https://github.com/flavioguisantos/aion/actions/runs/50807908972) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. A CLI valida o histórico e a ordem das transições manuais. As declarações de atendimento aos gates são registradas pelo operador. M5 parcial. Próxima ação, delimitar o registro local de evidências dos gates conforme §27.2.
