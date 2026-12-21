@@ -449,3 +449,9 @@ Confirmada a execução do GPT-6.3 Astra com esforço alto. Revisados o despacho
 Estados reais 1.0 a 1.4 mantiveram os bytes em `status` e os históricos anteriores na migração para 1.5. A aprovação gravou a associação entre a entrega e o artefato mantendo as evidências dos gates. O estado 1.4 cancelado permaneceu legível e recusou a escrita. Em doze aprovações concorrentes na mesma revisão, apenas uma gravou e suas referências de artefato e evidência foram mantidas juntas. ARM64, Docker e kind ficam para a CI remota.
 
 Revisados o README e as ADRs 0035–0040. Os 13 comandos do README passaram no Windows com a referência preservada no cancelamento da revisão 9. O executor confirmou 49 ligações na documentação e repetiu os testes focados com o cache incremental desativado após os avisos de cópia.
+
+`git diff --cached --check` passou. Push de c18a39f para origin/main confirmado por `git ls-remote`. A [CI da E29](https://github.com/flavioguisantos/aion/actions/runs/50870106823) está em andamento.
+
+## Registro 51 · 2026-12-21 · Codex · Fechamento E29
+
+[CI de c18a39f](https://github.com/flavioguisantos/aion/actions/runs/50870106823) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. O histórico associa identificadores opcionais às entregas planejadas, junto às evidências de gates. O operador mantém e revisa o conteúdo dos artefatos. M5 parcial. Próxima ação, delimitar um relatório local de auditoria do fluxo para consultar resultados, evidências e entregas por papel conforme §27.2.
