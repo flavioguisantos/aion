@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 79 · 2026-12-21 · M5 parcial, E25 validada localmente · [Registro 42](HISTORICO.md)**
+**Revisão 81 · 2026-12-21 · M5 parcial, E25 publicada · [Registro 43](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -34,7 +34,7 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E22 publicada em aae1972 · M5 parcial** — [Inspeção de projeto por MCP](../docs/adr/0006-mcp-boundary.md#workspace-snapshot) de um manifesto por workspace autorizado. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50803126493) no Windows, Linux amd64 e arm64 e índice OCI.
 - **E23 publicada em de176d1 · M5 parcial** — [Planejador local dos nove papéis](../docs/adr/0034-workflow-plan.md) implementado pelo GPT-6.3 Astra com esforço alto. 51 testes Rust no Windows, 53 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50805481150).
 - **E24 publicada em 3bbbe87 · M5 parcial** — [Estado e transições manuais do fluxo local](../docs/adr/0035-workflow-state.md) implementados pelo GPT-6.3 Astra com esforço alto. 58 testes Rust no Windows, 61 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50807908972).
-- **E25 validada localmente · M5 parcial** — [Referências de evidência nos gates](../docs/adr/0036-workflow-evidence.md) implementadas pelo GPT-6.3 Astra com esforço alto. Estado real da E24 preservado na migração. 62 testes Rust no Windows, 65 no Ubuntu e contratos aprovados. Próxima ação, publicar e confirmar a CI.
+- **E25 publicada em 078febd · M5 parcial** — [Referências de evidência nos gates](../docs/adr/0036-workflow-evidence.md) implementadas pelo GPT-6.3 Astra com esforço alto. Migração validada com estado real da E24. 62 testes Rust no Windows, 65 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50810013865). Próxima ação, delimitar a reabertura manual após falha com limite de tentativas.
 
 ## Regra permanente D13 — seleção automática por tarefa
 

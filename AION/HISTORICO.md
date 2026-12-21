@@ -379,3 +379,9 @@ A ADR-0036 define a versão 1.1, um identificador por gate e a revisão de iníc
 A [CI do fechamento E24](https://github.com/flavioguisantos/aion/actions/runs/50808837055) passou. Confirmada a execução de GPT-6.3 Astra com esforço alto. Revisados o parser de argumentos, o replay, a regra de versão, as regressões CLI e os exemplos. Quatorze testes focados passaram no Windows, incluindo quatro novos. `tests/ci.ps1` com Python 3.13 e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, 62 e 65 testes Rust respectivamente, e contratos existentes.
 
 O binário E25 retornou os mesmos bytes do estado gerado pela E24 em `status`, recusou o comando sem evidência e manteve os eventos antigos ao gravar a primeira transição 1.1. Passaram a próxima aprovação com referência, a releitura e o exemplo do README. O programa verifica formato e cobertura, e a revisão do conteúdo cabe ao operador. ARM64, Docker e kind ficam para a CI.
+
+`git diff --cached --check` passou. Push de 078febd para origin/main confirmado por `git ls-remote`. A [CI da E25](https://github.com/flavioguisantos/aion/actions/runs/50810013865) está em andamento.
+
+## Registro 43 · 2026-12-21 · Codex · Fechamento E25
+
+[CI de 078febd](https://github.com/flavioguisantos/aion/actions/runs/50810013865) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. Cada nova aprovação registra referências por gate. O operador segue responsável pela revisão do conteúdo. M5 parcial. Próxima ação, delimitar a reabertura manual de papéis após falha com limite de tentativas e histórico conforme §27.2.
