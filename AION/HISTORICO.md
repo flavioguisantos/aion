@@ -503,3 +503,9 @@ O cliente oficial negociou 2026-07-28 e recusou `tools/list` por falta de `ttlMs
 Confirmada a execução do GPT-6.2 Sol com esforço alto. Revisados o ajuste em `mcp.rs`, a regressão em `tests/mcp.py`, a prova `tests/mcp_sdk.py`, os 28 pins em `tests/mcp-sdk-requirements.txt`, o README, a ADR-0006 e §27. A prova pré-correção foi reproduzida pela sessão principal. Duas instalações novas usando os hashes, sem índice, passaram `pip check` e a prova oficial com 2026-07-28 e 2025-11-25. A prova compara o catálogo padrão, os dois escopos autorizados, as respostas estruturadas e textuais e o relatório com a CLI. O executor corrigiu duas chamadas de preparação que falharam por passagem de argumentos ao WSL.
 
 `tests/ci.ps1` no Windows e `tests/ci-wsl.py` no Ubuntu isolado passaram formatação, Clippy, contratos e 82 e 85 testes Rust, respectivamente. A prova com SDK permanece opt-in, executada no Ubuntu x86_64 com Python 3.12.3. A CI padrão executa a regressão de protocolo sem dependências Python externas. ARM64, Docker e kind ficam para a CI remota.
+
+`git diff --cached --check` passou. Push de cddbcad para origin/main confirmado por `git ls-remote`. A [CI da E32](https://github.com/flavioguisantos/aion/actions/runs/50918947426) está em andamento.
+
+## Registro 57 · 2026-12-21 · Codex · Fechamento E32
+
+[CI de cddbcad](https://github.com/flavioguisantos/aion/actions/runs/50918947426) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. A prova oficial SDK foi executada no Ubuntu isolado x86_64. A CI confirmou a regressão do protocolo nas plataformas hospedadas. M5 parcial. Próxima ação, delimitar uma demonstração integrada do fluxo manual com o serviço de exemplo, cobrindo seleção, recuperação e consulta das evidências conforme §§9/27.2/29.
