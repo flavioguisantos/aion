@@ -1,12 +1,10 @@
 # Memória operacional da AION
 
-**Revisão 104 · 2026-12-21 · M5 parcial, E30 validada localmente · [Registro 52](HISTORICO.md)**
+**Revisão 106 · 2026-12-21 · M5 parcial, E30 publicada · [Registro 53](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
 ## Ponto de retomada
-
-- **E30 validada localmente** — [Relatório de auditoria](../docs/adr/0041-workflow-report.md) verificado em estados reais 1.0 a 1.5. GPT-6.3 Astra com esforço alto. 81 testes Rust no Windows e 84 no Ubuntu. Publicação e CI pendentes.
 
 - Entregue na documentação — plano em 34 módulos, pesquisa organizada em nove notas e matriz inicial com 50 referências. [Índice](README.md).
 - Aprovado — pesquisa comparativa antes da gramática v0 e orquestrador opcional com nove papéis selecionados por tarefa no M5. [Decisões e tarefas](CONTROLE.md).
@@ -40,7 +38,8 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E26 publicada em d5589f9 · M5 parcial** — [Reabertura manual](../docs/adr/0037-workflow-retry.md) com até três tentativas por papel. Migração para 1.2 validada com estados reais 1.0 e 1.1. GPT-6.3 Astra com esforço alto. 66 testes Rust no Windows, 69 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50860802895).
 - **E27 publicada em dea3fb1 · M5 parcial** — [Pausa e retomada manual](../docs/adr/0038-workflow-pause.md) com migração para 1.3 verificada em estados reais 1.0, 1.1 e 1.2. GPT-6.3 Astra com esforço alto. 70 testes Rust no Windows, 73 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50862602476).
 - **E28 publicada em 2a0b516 · M5 parcial** — [Cancelamento manual](../docs/adr/0039-workflow-cancel.md) com migração para 1.4 verificada em estados reais 1.0 a 1.3. GPT-6.3 Astra com esforço alto. 73 testes Rust no Windows, 76 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50865638874).
-- **E29 publicada em c18a39f · M5 parcial** — [Referências de artefatos por entrega](../docs/adr/0040-workflow-artifacts.md) com migração para 1.5 verificada em estados reais 1.0 a 1.4. GPT-6.3 Astra com esforço alto. 77 testes Rust no Windows, 80 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50870106823). Próxima ação, delimitar um relatório local de auditoria com resultados, evidências e entregas por papel.
+- **E29 publicada em c18a39f · M5 parcial** — [Referências de artefatos por entrega](../docs/adr/0040-workflow-artifacts.md) com migração para 1.5 verificada em estados reais 1.0 a 1.4. GPT-6.3 Astra com esforço alto. 77 testes Rust no Windows, 80 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50870106823).
+- **E30 publicada em aa6ac03 · M5 parcial** — [Relatório de auditoria](../docs/adr/0041-workflow-report.md) verificado em estados reais 1.0 a 1.5. GPT-6.3 Astra com esforço alto. 81 testes Rust no Windows, 84 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50872293715). Próxima ação, delimitar a consulta do relatório por MCP somente leitura com um fluxo autorizado no lançamento.
 
 ## Regra permanente D13 — seleção automática por tarefa
 

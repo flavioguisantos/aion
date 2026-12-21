@@ -467,3 +467,9 @@ Confirmada a execução do GPT-6.3 Astra com esforço alto. Revisados a projeç�
 Os estados reais 1.0 a 1.5 produziram relatórios determinísticos dos nove papéis. Foram conferidos revisão, estado, tentativas, aprovações, evidências, entregas e artefatos. A consulta preservou os arquivos e seus horários de modificação, inclusive sem arquivo de lock. Doze consultas concorrentes com uma pausa refletiram revisões completas. ARM64, Docker e kind ficam para a CI remota.
 
 Revisados README, ADRs 0040–0041 e índice. Passaram os 14 comandos do exemplo no executável Windows. O JSON do analista correspondeu ao exemplo da ADR, e o relatório final mostrou o cancelamento na revisão 9 com duas tentativas do arquiteto.
+
+`git diff --cached --check` passou. Push de aa6ac03 para origin/main confirmado por `git ls-remote`. A [CI da E30](https://github.com/flavioguisantos/aion/actions/runs/50872293715) entrou na fila.
+
+## Registro 53 · 2026-12-21 · Codex · Fechamento E30
+
+[CI de aa6ac03](https://github.com/flavioguisantos/aion/actions/runs/50872293715) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. O relatório consulta os resultados dos nove papéis e suas referências no estado validado. A verificação do conteúdo referenciado cabe ao operador. M5 parcial. Próxima ação, delimitar a consulta do relatório por MCP somente leitura, com um fluxo explicitamente autorizado no lançamento.
