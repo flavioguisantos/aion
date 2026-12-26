@@ -75,6 +75,22 @@ The example ends at revision 9 with `workflow_state` set to `canceled`. You can 
 
 Run `aion workflow report DIR` at any revision to see the nine roles, their states and attempts, and each planned gate or deliverable alongside its recorded ID. In this example, the analyst's second deliverable shows `criteria-v1` and the architect has two attempts with `passed_revision` 6. A `null` reference means no ID was recorded. The report reads the committed snapshot without changing it or opening any referenced material. [Report fields and legacy workflows](docs/adr/0041-workflow-report.md)
 
+#### Run the manual workflow with hello-api
+
+Use an isolated, unprivileged native Linux GNU x86_64 or ARM64 host with Python 3.10+, the pinned Rust toolchain, GNU timeout and the [offline server dependency cache](#local-http-server). From the repository root, choose a new evidence directory.
+
+```sh
+cargo build --locked --offline -p aion-cli
+python3 -B tests/workflow_service.py target/debug/aion --evidence-dir workflow-service-evidence
+target/debug/aion workflow report workflow-service-evidence
+```
+
+The script creates the reviewed `hello-api` template in a private temporary directory and uses an ephemeral loopback port. It checks a five-role plan for an internal health-handler change and a separate nine-role plan for UI, database, infrastructure and public docs. It records a real failed HTTP health probe as a developer failure and verifies that QA cannot start. The script restores the handler, refreshes the lock and retries the developer role. The locked check, five server checks and offline capability and dependency audit supply evidence for the manual workflow. The CLI report and both authorized read-only MCP tools are checked in the same run.
+
+Compare `test-failure.json`, `qa-blocked.json` and `check-and-test.json` for recovery, and `workflow.json`, `workflow-report.json` and `mcp-report.json` for the final audit trail. Evidence and artifact IDs name files in the bundle. The temporary binary hash in the test report can vary by run and architecture. Omit `--evidence-dir` to discard the bundle after verification.
+
+The script records operator fixture attestations for the manual reviews and reuses the successful test output for QA. The nine-role scenario ends at planning. The run grants no permissions and uses no model calls, external actions or release certification. [M4 server and packaging verification](AION/plano/29_ROADMAP.md#aceite-experimental-de-m4-em-2026-12-20)
+
 ### Read-only MCP server
 
 Configure a local MCP client to launch the built `aion` executable with arguments `["mcp", "serve", "--transport", "stdio"]`. It answers from the binary without opening a project. Use `language.spec` or `target.list` with empty arguments, then call `target.inspect` with an ID from the list, for example `{"target":"linux-arm64"}`.

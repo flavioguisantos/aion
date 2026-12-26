@@ -1,10 +1,12 @@
 # Memória operacional da AION
 
-**Revisão 117 · 2026-12-21 · M5 parcial, E32 publicada · [Registro 57](HISTORICO.md)**
+**Revisão 121 · 2026-12-26 · M5 parcial, E33 validada localmente · [Registro 58](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
 ## Ponto de retomada
+
+- **E33 validada localmente** — [Demonstração com `hello-api`](../README.md#run-the-manual-workflow-with-hello-api) com falha HTTP, recuperação e consulta CLI/MCP no Ubuntu x86_64. GPT-6.2 Sol com esforço alto na implementação, validação final pela sessão principal. Publicação e CI pendentes.
 
 - Entregue na documentação — plano em 34 módulos, pesquisa organizada em nove notas e matriz inicial com 50 referências. [Índice](README.md).
 - Aprovado — pesquisa comparativa antes da gramática v0 e orquestrador opcional com nove papéis selecionados por tarefa no M5. [Decisões e tarefas](CONTROLE.md).

@@ -14,6 +14,7 @@ def main():
     parser.add_argument("--m2", action="store_true", help="Run the trusted cart on ELF and WASI")
     parser.add_argument("--m3", action="store_true", help="Run M2 and the linked cart on ELF and WASI")
     parser.add_argument("--m4", action="store_true", help="Run M2/M3 and local Linux HTTP checks")
+    parser.add_argument("--m5", action="store_true", help="Run the manual workflow service demonstration")
     opts = parser.parse_args()
     if os.geteuid() == 0:
         raise SystemExit("Run Linux CI as an unprivileged user.")
@@ -46,6 +47,9 @@ def main():
             subprocess.run(["python3", "tests/server_http.py", "--evidence", "evidence"], cwd=tmp, env=env, check=True)
             subprocess.run(["python3", "tests/oci.py"], cwd=tmp, env=env, check=True)
             subprocess.run(["python3", "tests/kubernetes.py"], cwd=tmp, env=env, check=True)
+        if opts.m5:
+            subprocess.run(["python3", "-B", "tests/workflow_service.py", "target/debug/aion"],
+                           cwd=tmp, env=env, check=True)
 
 
 if __name__ == "__main__":

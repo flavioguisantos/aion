@@ -37,6 +37,8 @@ A E29 acrescenta `--artifact` na transição para `passed`. O operador pode asso
 
 A E30 acrescenta `aion workflow report` para consultar o estado do fluxo e, por papel, o resultado, as tentativas, as evidências dos gates e as referências das entregas. O relatório é derivado do histórico validado e a consulta preserva o arquivo de estado. [Contrato E30](../../docs/adr/0041-workflow-report.md)
 
+A E33 integra seleção, recuperação e auditoria na [demonstração manual com `hello-api`](../../README.md#run-the-manual-workflow-with-hello-api). O cenário base percorre cinco papéis e recupera uma falha real da sonda HTTP na segunda tentativa do desenvolvedor. O cenário ampliado verifica a seleção dos nove papéis. A CLI e o MCP consultam o mesmo relatório e o fluxo opera com permissões vazias.
+
 Antes de executar, mapear requisitos, produtos, destinos, arquivos afetados e riscos aos papéis da seção 8. Registrar no fluxo os papéis selecionados e dispensados, motivos, dependências, entregas, permissões e orçamento. Reavaliar a seleção ao mudar o escopo. Enviar a cada agente apenas os artefatos necessários.
 
 - Acionar **Designer UX/UI** ao criar ou alterar telas, navegação, interações ou acessibilidade. Entregar os fluxos ao Desenvolvedor e os cenários ao QA.

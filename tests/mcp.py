@@ -8,7 +8,6 @@ import sys
 import tempfile
 from threading import Timer
 
-CLI = [sys.argv[1], "mcp", "serve", "--transport", "stdio"]
 CURRENT = "2026-07-28"
 LEGACY = "2025-11-25"
 VERSION = "io.modelcontextprotocol/protocolVersion"
@@ -34,8 +33,12 @@ def frame(message):
     return json.dumps(message, ensure_ascii=False).encode() + b"\r\n"
 
 
-def exchange(messages, ids, *options):
-    command = [*CLI, *options]
+def command_for(binary):
+    return [Path(binary).resolve(), "mcp", "serve", "--transport", "stdio"]
+
+
+def exchange(messages, ids, *options, binary=None):
+    command = [*(CLI if binary is None else command_for(binary)), *options]
     with tempfile.TemporaryDirectory() as cwd:
         result = subprocess.run(command, cwd=cwd, input=b"".join(map(frame, messages)),
                                 capture_output=True, timeout=15, check=True)
@@ -337,6 +340,7 @@ def check_workflow(tools):
 
 
 if __name__ == "__main__":
+    CLI = command_for(sys.argv[1])
     tools = check_legacy()
     check_current(tools)
     check_errors()

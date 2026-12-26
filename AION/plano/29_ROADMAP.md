@@ -47,6 +47,10 @@ O aceite cobre o subconjunto experimental. O emissor de recursos exige um módul
 
 O aceite de cluster cobre kind amd64. Permanecem pendentes kind ARM64, verificação de isolamento por NetworkPolicy, integração de ConfigMap/Secret, infraestrutura de coleta, OpenTelemetry, testes sob carga e assinatura de imagens. M5 começa pelo adaptador MCP stdio.
 
+### Demonstração manual de M5 (E33)
+
+A [prova com `hello-api`](../../README.md#run-the-manual-workflow-with-hello-api) registra uma falha real da sonda de saúde, impede o início de QA enquanto o papel Desenvolvedor está em falha, recupera esse papel e associa as evidências de check, teste e auditoria ao fluxo. O relatório é consultado por CLI e MCP. Os cinco papéis são acompanhados manualmente e a seleção dos nove é verificada no planejamento. O aceite de M5 ainda depende da execução coordenada dos papéis, dos limites de execução e da aprovação de ações externas.
+
 ## 29.1 Critérios de aceite adicionais
 
 **Web:** página real carregada em navegador, evento de clique, fetch para API, build de produção, fallback de reload e testes E2E.

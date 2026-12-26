@@ -509,3 +509,15 @@ Confirmada a execução do GPT-6.2 Sol com esforço alto. Revisados o ajuste em 
 ## Registro 57 · 2026-12-21 · Codex · Fechamento E32
 
 [CI de cddbcad](https://github.com/flavioguisantos/aion/actions/runs/50918947426) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI, incluindo Docker nos dois Linux e kind no amd64. A prova oficial SDK foi executada no Ubuntu isolado x86_64. A CI confirmou a regressão do protocolo nas plataformas hospedadas. M5 parcial. Próxima ação, delimitar uma demonstração integrada do fluxo manual com o serviço de exemplo, cobrindo seleção, recuperação e consulta das evidências conforme §§9/27.2/29.
+
+## Registro 58 · 2026-12-21 · Codex · E33
+
+Conferidos memória 117, controle, §§0/9/15/27/29 e D13. E33 aberta e delegada ao GPT-6.2 Sol com esforço alto (`high`) para integrar seleção, recuperação de uma falha real de HTTP no serviço local, evidências e consulta por CLI e MCP. A prova usa a CLI, o servidor de exemplo e um fluxo descartável no Linux isolado.
+
+`git ls-remote` confirmou 1983ace em origin/main. Preparados o passo da demonstração e a retenção das evidências nos jobs Linux nativos da CI, além da opção `--m5` em `tests/ci-wsl.py`. A opção aparece na ajuda local. A [CI de fechamento da E32](https://github.com/flavioguisantos/aion/actions/runs/50919823115) estava em andamento na consulta inicial.
+
+Retomada em 2026-12-26. O subagente GPT-6.2 Sol atingiu o limite de uso depois de gravar a prova e a documentação. A sessão principal assumiu a revisão final e a validação. Na primeira prova focada, o executor corrigiu o tratamento da confirmação `OK` do comando `aion new`. A suíte Windows com 82 testes Rust e os contratos MCP passou antes da retomada. A [CI de fechamento da E32](https://github.com/flavioguisantos/aion/actions/runs/50919823115) passou.
+
+O primeiro `tests/ci-wsl.py --m5` passou a suíte base e expôs uma expectativa incorreta da prova para dependências de papéis dispensados. Corrigida a verificação para exigir a lista vazia nesses papéis. A repetição passou 85 testes Rust, os contratos e a prova em Ubuntu isolado x86_64. A sonda real falhou com `E-SERVER-004`, a CLI recusou iniciar QA com a dependência em falha e o desenvolvedor passou na segunda tentativa. O teste confirmou cinco papéis aprovados no fluxo manual, os nove selecionados no plano ampliado, permissões vazias e paridade CLI/MCP. ARM64 e artefatos da CI ficam para validação remota.
+
+Executado também o comando do README com `--evidence-dir`. O pacote tinha 18 arquivos, com 12 referências apontando a arquivos do próprio pacote e sem caminhos absolutos da execução. `aion workflow report` releu o pacote na revisão 12. Revisados o helper MCP, a CI, o README e §§27/29. A prova usa atestações manuais de fixture e não executa agentes nem certifica release.
