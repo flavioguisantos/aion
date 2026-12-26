@@ -1,12 +1,10 @@
 # Memória operacional da AION
 
-**Revisão 121 · 2026-12-26 · M5 parcial, E33 validada localmente · [Registro 58](HISTORICO.md)**
+**Revisão 123 · 2026-12-26 · M5 parcial, E33 publicada · [Registro 59](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
 ## Ponto de retomada
-
-- **E33 validada localmente** — [Demonstração com `hello-api`](../README.md#run-the-manual-workflow-with-hello-api) com falha HTTP, recuperação e consulta CLI/MCP no Ubuntu x86_64. GPT-6.2 Sol com esforço alto na implementação, validação final pela sessão principal. Publicação e CI pendentes.
 
 - Entregue na documentação — plano em 34 módulos, pesquisa organizada em nove notas e matriz inicial com 50 referências. [Índice](README.md).
 - Aprovado — pesquisa comparativa antes da gramática v0 e orquestrador opcional com nove papéis selecionados por tarefa no M5. [Decisões e tarefas](CONTROLE.md).
@@ -43,7 +41,8 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E29 publicada em c18a39f · M5 parcial** — [Referências de artefatos por entrega](../docs/adr/0040-workflow-artifacts.md) com migração para 1.5 verificada em estados reais 1.0 a 1.4. GPT-6.3 Astra com esforço alto. 77 testes Rust no Windows, 80 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50870106823).
 - **E30 publicada em aa6ac03 · M5 parcial** — [Relatório de auditoria](../docs/adr/0041-workflow-report.md) verificado em estados reais 1.0 a 1.5. GPT-6.3 Astra com esforço alto. 81 testes Rust no Windows, 84 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50872293715).
 - **E31 publicada em 8cb4598 · M5 parcial** — [`workflow.report` por MCP](../docs/adr/0006-mcp-boundary.md#workflow-snapshot) com `--workflow`. Paridade com a CLI nos estados reais 1.0 a 1.5 e nas duas revisões MCP. GPT-6.3 Astra com esforço muito alto. 82 testes Rust no Windows, 85 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50877728876).
-- **E32 publicada em cddbcad · M5 parcial** — [Interoperabilidade stdio](../docs/adr/0006-mcp-boundary.md#limits-and-verification) com SDK MCP 2.4.0 nas duas revisões após correção dos campos de cache. GPT-6.2 Sol com esforço alto. 82 testes Rust no Windows, 85 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50918947426). Próxima ação, delimitar a demonstração integrada do fluxo manual com o serviço de exemplo.
+- **E32 publicada em cddbcad · M5 parcial** — [Interoperabilidade stdio](../docs/adr/0006-mcp-boundary.md#limits-and-verification) com SDK MCP 2.4.0 nas duas revisões após correção dos campos de cache. GPT-6.2 Sol com esforço alto. 82 testes Rust no Windows, 85 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50918947426).
+- **E33 publicada em 8026e9c · M5 parcial** — [Demonstração manual com `hello-api`](../README.md#run-the-manual-workflow-with-hello-api), recuperação após falha da sonda e relatórios CLI/MCP equivalentes. 82 testes Rust no Windows, 85 no Ubuntu e [CI aprovada com evidências em amd64 e ARM64](https://github.com/flavioguisantos/aion/actions/runs/51985291144). Próxima ação, delimitar o contrato de execução isolada dos papéis com limites de tempo e recursos.
 
 ## Regra permanente D13 — seleção automática por tarefa
 

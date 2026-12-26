@@ -521,3 +521,9 @@ Retomada em 2026-12-26. O subagente GPT-6.2 Sol atingiu o limite de uso depois d
 O primeiro `tests/ci-wsl.py --m5` passou a suíte base e expôs uma expectativa incorreta da prova para dependências de papéis dispensados. Corrigida a verificação para exigir a lista vazia nesses papéis. A repetição passou 85 testes Rust, os contratos e a prova em Ubuntu isolado x86_64. A sonda real falhou com `E-SERVER-004`, a CLI recusou iniciar QA com a dependência em falha e o desenvolvedor passou na segunda tentativa. O teste confirmou cinco papéis aprovados no fluxo manual, os nove selecionados no plano ampliado, permissões vazias e paridade CLI/MCP. ARM64 e artefatos da CI ficam para validação remota.
 
 Executado também o comando do README com `--evidence-dir`. O pacote tinha 18 arquivos, com 12 referências apontando a arquivos do próprio pacote e sem caminhos absolutos da execução. `aion workflow report` releu o pacote na revisão 12. Revisados o helper MCP, a CI, o README e §§27/29. A prova usa atestações manuais de fixture e não executa agentes nem certifica release.
+
+`git diff --cached --check` passou. O primeiro push falhou na validação da cadeia de certificados do OpenSSL. A repetição com `http.sslBackend=schannel`, conforme o Registro 12, publicou 8026e9c em origin/main. `git ls-remote` confirmou o SHA e a [CI da E33](https://github.com/flavioguisantos/aion/actions/runs/51985291144) iniciou.
+
+## Registro 59 · 2026-12-26 · Codex · Fechamento E33
+
+[CI de 8026e9c](https://github.com/flavioguisantos/aion/actions/runs/51985291144) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI. A demonstração passou nos dois Linux nativos e produziu os artefatos `workflow-service-linux-x86_64` e `workflow-service-linux-arm64`. A recuperação, as aprovações manuais de fixture e a paridade dos relatórios estão verificadas. M5 parcial. Próxima ação, delimitar o contrato de execução isolada dos papéis e seus limites de tempo e recursos.
