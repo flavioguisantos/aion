@@ -565,3 +565,9 @@ A segunda tentativa concluiu com aprovação no Windows, Linux amd64, Linux ARM6
 Aberta a especificação da reserva durável e da recuperação do supervisor. Delegada ao GPT-6.3 Astra com esforço muito alto (`xhigh`) pela criticidade da concorrência, do consumo da autorização e dos resultados de gravação incertos. O recorte é documental. A CI de fechamento da E35 passou. Os registros locais da C27 permanecem no workspace.
 
 `git ls-remote` confirmou `129cb15` como base em `origin/main`. GPT-6.3 Astra entregou a ADR-0043 e as referências na ADR-0042, no índice e nos §§27/29. A sessão principal revisou a transação única, o vínculo da autorização ao relógio da sessão, o registro de preparação antes do lançamento e o cancelamento com limpeza pendente. Os tetos propostos de 16 fluxos e 2 MiB por supervisor aguardam validação. O executor verificou 88 links e âncoras e a revisão principal conferiu 11 referências da nova ADR. `git diff --check` passou. As primeiras buscas com caminhos inválidos no Windows foram refeitas com caminhos explícitos. Não houve testes locais de persistência, recuperação ou isolamento. Próxima ação, implementar o modelo interno em memória e testar a matriz de falhas com entradas sintéticas.
+
+## Registro 66 · 2026-12-27 · Codex · Publicação E36
+
+`git diff --cached --check` passou. O commit `fd6e293` contém oito documentos da E36. Os registros locais da C27 permaneceram fora do commit. O push com Schannel passou e `git ls-remote` confirmou `fd6e293e11c6823a78220761648fd846d8bde084` em `origin/main`. A [CI da E36](https://github.com/flavioguisantos/aion/actions/runs/52151202734) entrou na fila.
+
+A CI concluiu com aprovação no Windows, Linux amd64, Linux ARM64 e índice OCI. A E36 conclui o contrato documental. A reserva, o backend durável e a contenção ainda exigem implementação e testes próprios. M5 segue parcial.
