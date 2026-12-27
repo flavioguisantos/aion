@@ -595,3 +595,9 @@ Aberto o recorte documental da prova de persistência durável e cercamento de e
 A revisão cotejou a documentação do Linux sobre `flock`, `fsync`, `rename`, ext4 e cache de escrita. Selecionado para o primeiro ensaio um snapshot único em um volume ext4 privado de um guest Linux descartável. A revisão distingue a perda de um processo da perda de estado volátil do guest e do dispositivo, e exige prova de continuidade do volume para aceitar a autoridade após falha. A ADR-0044 está em revisão.
 
 Confirmados modelo e esforço solicitados. A revisão final da ADR-0044 cobriu sincronização de arquivo e diretório, identidade do lock, perda da confirmação, duas recuperações consecutivas e limites do ensaio. O agente verificou seis fontes oficiais do Linux e corrigiu uma referência inicial indisponível ao ext4. O Context7 não estava disponível. A sessão principal verificou 83 referências locais e âncoras, as tabelas e `git diff --check`. Atualizados o índice de ADRs, a ADR-0043 e os §§27/29. A fase entrega o contrato. O ensaio em guest, falhas do armazenamento, cercamento real e contenção aguardam execução. Próxima ação, implementar o ensaio com dados sintéticos e coletar evidências por domínio de falha.
+
+## Registro 70 · 2026-12-27 · Codex · Publicação E38
+
+`git diff --cached --check` passou. O commit `17ea139` contém oito documentos da E38. A C27 permanece local. Push com Schannel concluído e `git ls-remote` confirmou `17ea1393c8c3f604bb7e05d0a9684c47593e2edf` em `origin/main`. A primeira consulta da CI retornou lista vazia. A repetição localizou a [CI da E38](https://github.com/flavioguisantos/aion/actions/runs/52190186568) na fila.
+
+`gh run watch 52190186568 --exit-status` concluiu com código zero. Windows, Linux amd64, Linux ARM64 e índice OCI passaram. A CI valida as regressões existentes. A prova de persistência começa em incremento próprio, com o ensaio de processos escritores e coleta de evidências. M5 segue parcial.
