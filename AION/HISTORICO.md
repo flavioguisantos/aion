@@ -551,3 +551,11 @@ Confirmados `5dd6f34` em `origin/main` e a CI de fechamento da E34. Preparados o
 GPT-6.3 Astra entregou o módulo de admissão e 11 testes sintéticos. O código compartilha o identificador do analista e o limite manual de três tentativas. A revisão conferiu vínculo exato da autorização, tetos inclusive sob política coincidente, disponibilidade dos controles, suspensão, cancelamento e espaço para registros. Formatação, Clippy sem avisos e os testes focados passaram. Atualizados a ADR-0042 e os §§27/29. As duas suítes completas estão em andamento.
 
 `tests/ci.ps1` no Windows e `tests/ci-wsl.py --m5` no Ubuntu isolado concluíram com código zero, incluindo build, Clippy, os 11 testes novos, testes anteriores e contratos. A demonstração com `hello-api` confirmou cinco papéis manuais, recuperação na segunda tentativa, seleção ampliada de nove papéis e paridade CLI/MCP. A revisão dos documentos verificou 14 links e âncoras. Os testes sintéticos exercitam os 16 controles declarados e os 14 limites, sem medir isolamento real. Próxima ação, delimitar a reserva da tentativa e a recuperação dos registros pelo supervisor.
+
+## Registro 64 · 2026-12-27 · Codex · Publicação E35
+
+`git diff --cached --check` passou. A revisão automática bloqueou a operação inicial de commit e push por suspeita de incluir a C27. A inspeção isolada do índice e do commit `a900333` confirmou que os registros da C27 ficaram no workspace, fora da árvore publicada. A revisão autorizou o envio do SHA conferido. `git ls-remote` confirmou `a9003337513dfa4f1df5e628f7feb20c13a5118c` em `origin/main`. A [CI da E35](https://github.com/flavioguisantos/aion/actions/runs/52147507547) entrou na fila.
+
+Na primeira tentativa, Windows e Linux ARM64 passaram. O Linux amd64 passou os testes HTTP e recebeu HTTP 503 no download do esquema CycloneDX. O conector recusou repetir os jobs com HTTP 403. `gh run rerun --failed` iniciou a repetição da mesma revisão.
+
+A segunda tentativa concluiu com aprovação no Windows, Linux amd64, Linux ARM64 e índice OCI. No Linux amd64, passaram CycloneDX, demonstração manual e kind. O validador é interno e depende de fatos fornecidos pelo futuro supervisor. A reserva durável e a verificação real dos controles continuam pendentes. M5 segue parcial.
