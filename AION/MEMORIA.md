@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 144 · 2026-12-27 · M5 parcial, E37 publicada e CI aprovada · [Registro 68](HISTORICO.md)**
+**Revisão 147 · 2026-12-27 · M5 parcial, contrato E38 revisado · [Registro 69](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -46,7 +46,8 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E34 publicada em d7468a9 · M5 parcial** — [Contrato de execução isolada dos papéis](../docs/adr/0042-workflow-execution.md) com autorização explícita, limites e recuperação. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52144575191).
 - **E35 publicada em a900333 · M5 parcial** — [Admissão em memória](../crates/aion-cli/src/workflow/admission.rs) com 11 testes novos, suítes Windows e Ubuntu aprovadas e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52147507547).
 - **E36 publicada em fd6e293 · M5 parcial** — [Contrato de reserva durável e recuperação do supervisor](../docs/adr/0043-workflow-reservation.md). [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52151202734).
-- **E37 publicada em 7a0ca68 · M5 parcial** — [Modelo sintético em memória](../docs/adr/0043-workflow-reservation.md#executable-model-e37). 20 testes novos e suítes Windows e Ubuntu aprovadas. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52185925988). Próxima ação, delimitar a prova de persistência durável e cercamento de escritores em ambiente isolado.
+- **E37 publicada em 7a0ca68 · M5 parcial** — [Modelo sintético em memória](../docs/adr/0043-workflow-reservation.md#executable-model-e37). 20 testes novos e suítes Windows e Ubuntu aprovadas. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52185925988).
+- **E38 revisada · M5 parcial** — [Protocolo de prova isolada de persistência e cercamento](../docs/adr/0044-supervisor-storage-proof.md). Publicação em curso. Próxima ação, implementar o ensaio com dados sintéticos.
 
 ## Regra permanente D13 — seleção automática por tarefa
 

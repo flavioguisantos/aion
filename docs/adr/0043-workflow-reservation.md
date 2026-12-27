@@ -60,4 +60,4 @@ Both slots are `Busy` from reservation and `CleanupPending` on unresolved stop, 
 
 The [internal model](../../crates/aion-cli/src/workflow/reservation.rs) exercises the reservation and recovery rules over typed fixture values. It injects monotonic time samples, guard facts and commit outcomes. Tests can select a proven old or new generation after fencing and verify the resulting workflow history and slot ownership. A positive cleanup fact represents verification of the original containment and its resources. The model uses synthetic byte accounting for capacity checks.
 
-Durable storage, writer fencing, encoded size bounds and containment require separate isolated proofs before any host can run a worker.
+The [storage proof protocol](0044-supervisor-storage-proof.md) defines how to test durable generations, writer fencing and encoded size bounds. Containment requires separate isolated verification before any host can run a worker.

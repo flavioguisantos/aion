@@ -32,3 +32,4 @@
 - [0041 Read-only workflow report](0041-workflow-report.md) — Experimental M5 subset
 - [0042 Isolated execution of a workflow role](0042-workflow-execution.md) — Proposed M5 contract
 - [0043 Reserving and recovering a supervised attempt](0043-workflow-reservation.md) — Proposed M5 contract
+- [0044 Proving supervisor storage and writer fencing](0044-supervisor-storage-proof.md) — Proposed M5 verification protocol
