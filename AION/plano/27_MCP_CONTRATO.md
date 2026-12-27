@@ -45,6 +45,8 @@ A E35 implementa o validador interno de admissão em memória. A checagem usa es
 
 A E36 propõe a [reserva e recuperação da tentativa](../../docs/adr/0043-workflow-reservation.md). O supervisor deverá registrar em uma só transação o consumo da autorização, a tentativa, a revisão, a ocupação do fluxo e do supervisor e a auditoria. Uma interrupção não autoriza relançamento. Até confirmar a limpeza, o supervisor mantém novas execuções bloqueadas. O contrato preserva o fluxo manual e não amplia o acesso do MCP.
 
+A E37 exercita a [reserva e a recuperação em memória](../../docs/adr/0043-workflow-reservation.md#executable-model-e37) com gerações, relógio e resultados de gravação sintéticos. A prova do armazenamento e dos controles reais fica para incrementos próprios.
+
 Antes de executar, mapear requisitos, produtos, destinos, arquivos afetados e riscos aos papéis da seção 8. Registrar no fluxo os papéis selecionados e dispensados, motivos, dependências, entregas, permissões e orçamento. Reavaliar a seleção ao mudar o escopo. Enviar a cada agente apenas os artefatos necessários.
 
 - Acionar **Designer UX/UI** ao criar ou alterar telas, navegação, interações ou acessibilidade. Entregar os fluxos ao Desenvolvedor e os cenários ao QA.

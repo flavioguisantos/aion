@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 138 · 2026-12-27 · M5 parcial, E36 publicada e CI aprovada · [Registro 66](HISTORICO.md)**
+**Revisão 142 · 2026-12-27 · M5 parcial, E37 validada localmente · [Registro 67](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -45,7 +45,8 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E33 publicada em 8026e9c · M5 parcial** — [Demonstração manual com `hello-api`](../README.md#run-the-manual-workflow-with-hello-api), recuperação após falha da sonda e relatórios CLI/MCP equivalentes. 82 testes Rust no Windows, 85 no Ubuntu e [CI aprovada com evidências em amd64 e ARM64](https://github.com/flavioguisantos/aion/actions/runs/51985291144).
 - **E34 publicada em d7468a9 · M5 parcial** — [Contrato de execução isolada dos papéis](../docs/adr/0042-workflow-execution.md) com autorização explícita, limites e recuperação. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52144575191).
 - **E35 publicada em a900333 · M5 parcial** — [Admissão em memória](../crates/aion-cli/src/workflow/admission.rs) com 11 testes novos, suítes Windows e Ubuntu aprovadas e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52147507547).
-- **E36 publicada em fd6e293 · M5 parcial** — [Contrato de reserva durável e recuperação do supervisor](../docs/adr/0043-workflow-reservation.md). [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52151202734). Próxima ação, modelar a reserva e a recuperação em memória e testar a matriz de falhas.
+- **E36 publicada em fd6e293 · M5 parcial** — [Contrato de reserva durável e recuperação do supervisor](../docs/adr/0043-workflow-reservation.md). [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52151202734).
+- **E37 validada localmente · M5 parcial** — [Modelo sintético em memória](../docs/adr/0043-workflow-reservation.md#executable-model-e37). 20 testes novos e suítes Windows e Ubuntu aprovadas. Publicação em curso. Próxima ação de engenharia, delimitar a prova de persistência e cercamento.
 
 ## Regra permanente D13 — seleção automática por tarefa
 

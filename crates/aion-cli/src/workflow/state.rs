@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 
-const MAX_HISTORY: usize = 256;
+pub(super) const MAX_HISTORY: usize = 256;
 pub(crate) const MAX_BYTES: usize = 65_536;
 pub(super) const MAX_ATTEMPTS: u8 = 3;
 pub(crate) const SCHEMA: &str = "1.5";
@@ -115,7 +115,7 @@ impl From<io::Error> for Error {
     }
 }
 
-fn valid_reference(id: &str) -> bool {
+pub(super) fn valid_reference(id: &str) -> bool {
     id.len() <= 64
         && id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
         && id

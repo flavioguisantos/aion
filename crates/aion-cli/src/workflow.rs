@@ -1,7 +1,9 @@
 use serde_json::{Value, json};
 
-#[allow(dead_code, reason = "ADR-0042 admission has no supervisor caller yet")]
+#[allow(dead_code, reason = "ADR-0042 admission has only a synthetic caller")]
 mod admission;
+#[allow(dead_code, reason = "ADR-0043 models synthetic facts only")]
+mod reservation;
 pub(super) mod state;
 
 const ANALYST: &str = "analyst";

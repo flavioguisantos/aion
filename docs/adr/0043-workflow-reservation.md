@@ -1,6 +1,6 @@
 # ADR-0043 — Reserving and recovering a supervised attempt
 
-Status — Proposed for M5 (E36). Design only. No storage backend, grant issuer, guard or worker is enabled.
+Status — Proposed for M5 (E36), with an internal synthetic model (E37).
 
 ## Authority and replay
 
@@ -56,4 +56,8 @@ Both slots are `Busy` from reservation and `CleanupPending` on unresolved stop, 
 | Lost completion acknowledgment, competing control or repeated recovery | Honor the durable winner. Preserve clean review eligibility only for proven committed success. No second launch, duplicate event or post-cancel role change. |
 | Duplicate starts, different workflows or capacity exhausted | At most one reservation wins the common slot. Losers consume nothing. Test exact limits, one byte short, counter exhaustion and stale grants across sessions. |
 
-Next, implement a pure internal reservation and recovery model with synthetic generations, clock, guard facts and injected commit outcomes. Exercise the matrix and replay invariants without files, processes, real grants, CLI or MCP changes. Durable storage, fencing and containment require separate isolated proofs before any host can run a worker.
+## Executable model (E37)
+
+The [internal model](../../crates/aion-cli/src/workflow/reservation.rs) exercises the reservation and recovery rules over typed fixture values. It injects monotonic time samples, guard facts and commit outcomes. Tests can select a proven old or new generation after fencing and verify the resulting workflow history and slot ownership. A positive cleanup fact represents verification of the original containment and its resources. The model uses synthetic byte accounting for capacity checks.
+
+Durable storage, writer fencing, encoded size bounds and containment require separate isolated proofs before any host can run a worker.

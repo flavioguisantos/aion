@@ -4,7 +4,7 @@ use super::{ANALYST, state::MAX_ATTEMPTS};
 use std::num::NonZeroU128;
 
 // Internal tag only. Manual snapshots and unknown formats are never eligible.
-const FIXTURE_FORMAT: &str = "fixture-v1";
+pub(super) const FIXTURE_FORMAT: &str = "fixture-v1";
 const CAPABILITIES: &[&str] = &["read_only_runtime", "bounded_stdio"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -83,14 +83,14 @@ pub(super) enum Grant<'a> {
     },
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum WorkflowStatus {
     Active,
     Paused,
     Canceled,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum RoleStatus {
     Pending,
     Failed,
@@ -100,7 +100,7 @@ pub(super) enum RoleStatus {
     Skipped,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Slot {
     Free,
     Busy,
@@ -145,7 +145,7 @@ pub(super) enum Control {
     TimedVerifiedCleanup,
 }
 
-const REQUIRED: &[Control] = &[
+pub(super) const REQUIRED: &[Control] = &[
     Control::VerifiedProgramAndInput,
     Control::ConfinementBeforeStart,
     Control::ReadOnlyRuntime,
@@ -168,6 +168,15 @@ pub(super) struct Host<'a> {
     pub supervisor_slot: Slot,
     pub backend_ready: bool,
     pub verified: &'a [Control],
+}
+
+impl Host<'_> {
+    pub(super) fn verified(&self) -> bool {
+        self.backend_ready
+            && REQUIRED
+                .iter()
+                .all(|control| self.verified.contains(control))
+    }
 }
 
 // Stable internal reason codes carry no request, grant or host details.
@@ -264,11 +273,7 @@ pub(super) fn admit(
     if request.input_bytes > limits.input_bytes.min(limits.supervisor_input_bytes) {
         return Err(Refusal::Input);
     }
-    if !host.backend_ready
-        || !REQUIRED
-            .iter()
-            .all(|control| host.verified.contains(control))
-    {
+    if !host.verified() {
         return Err(Refusal::Controls);
     }
     let (approved, issued_ms, expires_ms) = match grant {
