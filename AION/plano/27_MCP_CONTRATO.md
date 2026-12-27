@@ -43,6 +43,8 @@ A E34 propõe o [contrato de execução isolada por papel](../../docs/adr/0042-w
 
 A E35 implementa o validador interno de admissão em memória. A checagem usa estado, autorização, limites, controles e tempo fornecidos. A emissão e o consumo da autorização e a verificação dos controles do ambiente cabem ao futuro supervisor.
 
+A E36 propõe a [reserva e recuperação da tentativa](../../docs/adr/0043-workflow-reservation.md). O supervisor deverá registrar em uma só transação o consumo da autorização, a tentativa, a revisão, a ocupação do fluxo e do supervisor e a auditoria. Uma interrupção não autoriza relançamento. Até confirmar a limpeza, o supervisor mantém novas execuções bloqueadas. O contrato preserva o fluxo manual e não amplia o acesso do MCP.
+
 Antes de executar, mapear requisitos, produtos, destinos, arquivos afetados e riscos aos papéis da seção 8. Registrar no fluxo os papéis selecionados e dispensados, motivos, dependências, entregas, permissões e orçamento. Reavaliar a seleção ao mudar o escopo. Enviar a cada agente apenas os artefatos necessários.
 
 - Acionar **Designer UX/UI** ao criar ou alterar telas, navegação, interações ou acessibilidade. Entregar os fluxos ao Desenvolvedor e os cenários ao QA.

@@ -51,9 +51,11 @@ O aceite de cluster cobre kind amd64. Permanecem pendentes kind ARM64, verifica�
 
 A [prova com `hello-api`](../../README.md#run-the-manual-workflow-with-hello-api) registra uma falha real da sonda de saúde, impede o início de QA enquanto o papel Desenvolvedor está em falha, recupera esse papel e associa as evidências de check, teste e auditoria ao fluxo. O relatório é consultado por CLI e MCP. Os cinco papéis são acompanhados manualmente e a seleção dos nove é verificada no planejamento. O aceite de M5 ainda depende da execução coordenada dos papéis, dos limites de execução e da aprovação de ações externas.
 
-### Contrato e admissão para execução isolada de M5 (E34–E35)
+### Contrato e admissão para execução isolada de M5 (E34–E36)
 
-A [ADR-0042](../../docs/adr/0042-workflow-execution.md) propõe limites e testes de isolamento, interrupção e recuperação. A E35 cobre a admissão em memória com entradas sintéticas. O próximo incremento deve definir como o supervisor reserva a tentativa e recupera esses registros. Cada ambiente precisará demonstrar seus controles em isolamento antes de permitir execução. M5 continua parcial.
+A [ADR-0042](../../docs/adr/0042-workflow-execution.md) propõe limites e testes de isolamento, interrupção e recuperação. A E35 cobre a admissão em memória com entradas sintéticas. A E36 define a proposta de [reserva durável e recuperação dos registros do supervisor](../../docs/adr/0043-workflow-reservation.md).
+
+O próximo incremento deve modelar a reserva e a recuperação em memória e testar a matriz de falhas com dados sintéticos, sem persistência nem execução de processos. Cada ambiente precisará demonstrar separadamente a durabilidade e os controles de isolamento antes de permitir execução. M5 continua parcial.
 
 ## 29.1 Critérios de aceite adicionais
 

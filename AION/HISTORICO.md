@@ -559,3 +559,9 @@ GPT-6.3 Astra entregou o módulo de admissão e 11 testes sintéticos. O código
 Na primeira tentativa, Windows e Linux ARM64 passaram. O Linux amd64 passou os testes HTTP e recebeu HTTP 503 no download do esquema CycloneDX. O conector recusou repetir os jobs com HTTP 403. `gh run rerun --failed` iniciou a repetição da mesma revisão.
 
 A segunda tentativa concluiu com aprovação no Windows, Linux amd64, Linux ARM64 e índice OCI. No Linux amd64, passaram CycloneDX, demonstração manual e kind. O validador é interno e depende de fatos fornecidos pelo futuro supervisor. A reserva durável e a verificação real dos controles continuam pendentes. M5 segue parcial.
+
+## Registro 65 · 2026-12-27 · Codex · E36
+
+Aberta a especificação da reserva durável e da recuperação do supervisor. Delegada ao GPT-6.3 Astra com esforço muito alto (`xhigh`) pela criticidade da concorrência, do consumo da autorização e dos resultados de gravação incertos. O recorte é documental. A CI de fechamento da E35 passou. Os registros locais da C27 permanecem no workspace.
+
+`git ls-remote` confirmou `129cb15` como base em `origin/main`. GPT-6.3 Astra entregou a ADR-0043 e as referências na ADR-0042, no índice e nos §§27/29. A sessão principal revisou a transação única, o vínculo da autorização ao relógio da sessão, o registro de preparação antes do lançamento e o cancelamento com limpeza pendente. Os tetos propostos de 16 fluxos e 2 MiB por supervisor aguardam validação. O executor verificou 88 links e âncoras e a revisão principal conferiu 11 referências da nova ADR. `git diff --check` passou. As primeiras buscas com caminhos inválidos no Windows foram refeitas com caminhos explícitos. Não houve testes locais de persistência, recuperação ou isolamento. Próxima ação, implementar o modelo interno em memória e testar a matriz de falhas com entradas sintéticas.

@@ -31,3 +31,4 @@
 - [0040 Artifact references for workflow deliverables](0040-workflow-artifacts.md) — Experimental M5 subset
 - [0041 Read-only workflow report](0041-workflow-report.md) — Experimental M5 subset
 - [0042 Isolated execution of a workflow role](0042-workflow-execution.md) — Proposed M5 contract
+- [0043 Reserving and recovering a supervised attempt](0043-workflow-reservation.md) — Proposed M5 contract

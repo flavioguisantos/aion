@@ -35,7 +35,7 @@ Allow one live attempt per supervisor and one per workflow. Keep the [three-atte
 
 **Start.** Atomically consume the grant, assign a unique run ID and record the attempt as `running` from `pending` or, on explicit retry, directly from `failed`. Manual `retry` remains tracking only. Serialize launch with controls so a prior stop prevents launch. Release the lock during execution. Confine the tree before the first worker instruction. An independent guard must enforce termination even if the supervisor dies. Drain both streams concurrently without blocking deadlines or controls. Discard content and stop on the first excess byte.
 
-**Stop.** On timeout, limit breach, containment loss, worker failure or an accepted stop request, revoke execution and forcibly terminate the whole tree before attempting to persist the stop. Reap children, close streams, discard private resources and verify containment is empty. A root exit with live descendants fails. Record cleanup separately from the initiating cause. Until cleanup is verified, block result publication, reassignment, resume, retry and new launches on the affected workflow and supervisor, including after restart. Keep cancellation and inspection available.
+**Stop.** On timeout, limit breach, containment loss, worker failure or an accepted stop request, revoke execution and completion rights and order immediate forced termination of the whole tree before attempting to persist the stop. Reap children, close streams, discard private resources and verify containment is empty. A root exit with live descendants fails. Record cleanup separately from the initiating cause. Until cleanup is verified, block result publication, reassignment, resume, retry and new launches on the affected workflow and supervisor, including after restart. Keep cancellation and inspection available. An explicit cancellation may commit with cleanup pending if the guard cannot confirm termination.
 
 **Races.** Serialize completion, pause and cancel under the same lock with revision and run ID checks. Whichever decision wins excludes conflicting results for that run. A stop invalidates completion even if the stop record fails to persist. Reject stale or duplicate results. At the deadline or after any breach, even exit zero fails.
 
@@ -51,6 +51,8 @@ Keep a bounded, private supervisor audit outside worker control. Record only gen
 
 E35 implements a pure [internal admission check](../../crates/aion-cli/src/workflow/admission.rs) over supplied state, grant, policy, host capabilities and time. It returns a decision and a stable refusal code. The unit tests use synthetic inputs. Grant issuance and consumption, workflow writes, verification of actual host controls and process launch belong to a future supervisor. A positive decision alone cannot authorize a later launch.
 
+E36 proposes [atomic reservation and recovery](0043-workflow-reservation.md) for the supervisor. The design keeps grant consumption, both slots, the workflow event and the attempt audit in one commit. It adds no execution path.
+
 E35 covers the admission and compatibility row. The remaining tests require an isolated disposable runner. Collect redacted evidence for each backend, host and architecture before enabling it.
 
 | Test | Required observation |
@@ -58,7 +60,7 @@ E35 covers the admission and compatibility row. The remaining tests require an i
 | Admission and compatibility | Accept only the eligible fixture within budget. Reject manual versions 1.0–1.5, invalid grants, excess limits, wrong role, unmet dependency, fourth attempt, busy, paused, canceled, stale or full state and missing controls. Existing CLI and MCP reports stay identical. |
 | Containment | Verify a clean fixture and denied file, environment, IPC, network and privilege probes. No host change or leaked sentinel. |
 | Exhaustion | Exercise sleep, CPU spin, memory pressure, child creation and both output streams at and beyond limits. Verify cause, bounded supervisor memory and zero surviving descendants. |
-| Races and recovery | Race duplicate starts, exit, timeout, pause and cancel. Interrupt the supervisor around launch and commit. Inject storage and cleanup failures. Verify at most one launch, no late pass, no automatic retry and no mutation after cancellation. |
+| Races and recovery | Race duplicate starts, exit, timeout, pause and cancel. Interrupt the supervisor around launch and commit. Inject storage and cleanup failures. Verify at most one launch, no late pass, no automatic retry and no workflow mutation after cancellation. |
 | Review and audit | Verify redaction, independent evidence, interrupted resume and fresh consent on retry. Exit zero alone never opens a dependent role. |
 
 The fixture leaves [M5](../../AION/plano/29_ROADMAP.md) partial. Coordinated role work, real deliverables and approval of external actions still need separate demonstrations.
