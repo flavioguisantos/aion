@@ -535,3 +535,9 @@ Aberto o recorte documental de isolamento e limites de execução dos papéis. D
 A CI da base `c9bf25f` passou no Windows e Linux amd64. Os testes HTTP no ARM64 passaram e a etapa de conformidade CycloneDX falhou no download do esquema com HTTP 503. O job de índice OCI foi omitido nessa execução.
 
 GPT-6.3 Astra entregou a ADR-0042 e as referências no índice e nos §§27/29. A sessão principal revisou limites, concorrência, pausa, cancelamento, retomada e aprovação independente. O executor conferiu 76 links e âncoras e a revisão principal conferiu os 13 links da nova ADR e suas referências. `git diff --check` passou. O recorte é documental e não há testes locais de execução. O próximo incremento é validar em memória estado, autorização, orçamento e capacidades com entradas sintéticas. Os critérios de isolamento em ambiente descartável seguem pendentes.
+
+## Registro 62 · 2026-12-27 · Codex · Publicação E34
+
+`git diff --cached --check` passou. O commit `d7468a9` contém sete arquivos da E34. Os registros preexistentes da C27 foram preservados no workspace. O push com Schannel passou e `git ls-remote` confirmou `d7468a91b7dc98fba5e34965e453eb0269037251` em `origin/main`. Na primeira consulta, a [CI da E34](https://github.com/flavioguisantos/aion/actions/runs/52144575191) havia passado no Windows e estava em andamento nos dois Linux.
+
+A CI concluiu com aprovação no Windows, Linux amd64, Linux ARM64 e índice OCI. O teste CycloneDX passou nos dois Linux. O executor de papéis e a prova dos limites continuam pendentes. Próxima ação, implementar o validador de admissão em memória previsto na ADR-0042.
