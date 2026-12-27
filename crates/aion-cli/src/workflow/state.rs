@@ -10,7 +10,7 @@ use std::{
 
 const MAX_HISTORY: usize = 256;
 pub(crate) const MAX_BYTES: usize = 65_536;
-const MAX_ATTEMPTS: u8 = 3;
+pub(super) const MAX_ATTEMPTS: u8 = 3;
 pub(crate) const SCHEMA: &str = "1.5";
 pub(crate) const REPORT_SCHEMA: &str = "1.0";
 

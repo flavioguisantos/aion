@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 128 · 2026-12-27 · M5 parcial, E34 publicada e CI aprovada · [Registro 62](HISTORICO.md)**
+**Revisão 131 · 2026-12-27 · M5 parcial, E35 validada localmente · [Registro 63](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -43,7 +43,8 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E31 publicada em 8cb4598 · M5 parcial** — [`workflow.report` por MCP](../docs/adr/0006-mcp-boundary.md#workflow-snapshot) com `--workflow`. Paridade com a CLI nos estados reais 1.0 a 1.5 e nas duas revisões MCP. GPT-6.3 Astra com esforço muito alto. 82 testes Rust no Windows, 85 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50877728876).
 - **E32 publicada em cddbcad · M5 parcial** — [Interoperabilidade stdio](../docs/adr/0006-mcp-boundary.md#limits-and-verification) com SDK MCP 2.4.0 nas duas revisões após correção dos campos de cache. GPT-6.2 Sol com esforço alto. 82 testes Rust no Windows, 85 no Ubuntu e [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/50918947426).
 - **E33 publicada em 8026e9c · M5 parcial** — [Demonstração manual com `hello-api`](../README.md#run-the-manual-workflow-with-hello-api), recuperação após falha da sonda e relatórios CLI/MCP equivalentes. 82 testes Rust no Windows, 85 no Ubuntu e [CI aprovada com evidências em amd64 e ARM64](https://github.com/flavioguisantos/aion/actions/runs/51985291144).
-- **E34 publicada em d7468a9 · M5 parcial** — [Contrato de execução isolada dos papéis](../docs/adr/0042-workflow-execution.md) com autorização explícita, limites e recuperação. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52144575191). Próxima ação, validar admissão em memória com entradas sintéticas.
+- **E34 publicada em d7468a9 · M5 parcial** — [Contrato de execução isolada dos papéis](../docs/adr/0042-workflow-execution.md) com autorização explícita, limites e recuperação. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52144575191).
+- **E35 validada localmente · M5 parcial** — [Admissão em memória](../crates/aion-cli/src/workflow/admission.rs) com 11 testes novos e suítes Windows e Ubuntu aprovadas. Próxima ação, delimitar a reserva da tentativa e a recuperação dos registros pelo supervisor.
 
 ## Regra permanente D13 — seleção automática por tarefa
 

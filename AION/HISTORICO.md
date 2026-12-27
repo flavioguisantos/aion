@@ -541,3 +541,13 @@ GPT-6.3 Astra entregou a ADR-0042 e as referências no índice e nos §§27/29. 
 `git diff --cached --check` passou. O commit `d7468a9` contém sete arquivos da E34. Os registros preexistentes da C27 foram preservados no workspace. O push com Schannel passou e `git ls-remote` confirmou `d7468a91b7dc98fba5e34965e453eb0269037251` em `origin/main`. Na primeira consulta, a [CI da E34](https://github.com/flavioguisantos/aion/actions/runs/52144575191) havia passado no Windows e estava em andamento nos dois Linux.
 
 A CI concluiu com aprovação no Windows, Linux amd64, Linux ARM64 e índice OCI. O teste CycloneDX passou nos dois Linux. O executor de papéis e a prova dos limites continuam pendentes. Próxima ação, implementar o validador de admissão em memória previsto na ADR-0042.
+
+## Registro 63 · 2026-12-27 · Codex · E35
+
+Aberto o primeiro incremento da ADR-0042. Delegada a implementação interna ao GPT-6.3 Astra com esforço muito alto (`xhigh`) pela criticidade das verificações de autorização e isolamento. A função decide com entradas em memória, sem persistência, integração com CLI ou MCP, nem execução de processos. Os registros locais da C27 continuam preservados.
+
+Confirmados `5dd6f34` em `origin/main` e a CI de fechamento da E34. Preparados o Rust 1.90.0 local, o cache Cargo offline, o linker do Visual Studio e o Python 3.12.12 existente no Windows, após o launcher `py` não localizar instalações. O acesso ao WSL foi negado na sandbox. A consulta autorizada confirmou Python 3.12.3 no Ubuntu isolado.
+
+GPT-6.3 Astra entregou o módulo de admissão e 11 testes sintéticos. O código compartilha o identificador do analista e o limite manual de três tentativas. A revisão conferiu vínculo exato da autorização, tetos inclusive sob política coincidente, disponibilidade dos controles, suspensão, cancelamento e espaço para registros. Formatação, Clippy sem avisos e os testes focados passaram. Atualizados a ADR-0042 e os §§27/29. As duas suítes completas estão em andamento.
+
+`tests/ci.ps1` no Windows e `tests/ci-wsl.py --m5` no Ubuntu isolado concluíram com código zero, incluindo build, Clippy, os 11 testes novos, testes anteriores e contratos. A demonstração com `hello-api` confirmou cinco papéis manuais, recuperação na segunda tentativa, seleção ampliada de nove papéis e paridade CLI/MCP. A revisão dos documentos verificou 14 links e âncoras. Os testes sintéticos exercitam os 16 controles declarados e os 14 limites, sem medir isolamento real. Próxima ação, delimitar a reserva da tentativa e a recuperação dos registros pelo supervisor.

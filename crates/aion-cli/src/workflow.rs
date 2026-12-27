@@ -1,6 +1,10 @@
 use serde_json::{Value, json};
 
+#[allow(dead_code, reason = "ADR-0042 admission has no supervisor caller yet")]
+mod admission;
 pub(super) mod state;
+
+const ANALYST: &str = "analyst";
 
 fn signal(flag: &str) -> String {
     flag[2..].replace('-', "_")
@@ -18,7 +22,7 @@ struct Role {
 // Topological order. Dependencies on specialists apply only when selected.
 const ROLES: [Role; 9] = [
     Role {
-        id: "analyst",
+        id: ANALYST,
         flag: None,
         reason: "Every change needs verifiable requirements.",
         depends_on: &[],
@@ -32,7 +36,7 @@ const ROLES: [Role; 9] = [
         id: "architect",
         flag: None,
         reason: "Every change needs a design and risk review.",
-        depends_on: &["analyst"],
+        depends_on: &[ANALYST],
         deliverables: &[
             "Architecture decision record",
             "Interface and capability contracts",

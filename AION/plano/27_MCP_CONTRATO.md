@@ -41,6 +41,8 @@ A E33 integra seleção, recuperação e auditoria na [demonstração manual com
 
 A E34 propõe o [contrato de execução isolada por papel](../../docs/adr/0042-workflow-execution.md). Cada tentativa exigirá autorização explícita e limites para a árvore inteira de processos. A execução será recusada se faltar algum controle. O primeiro cenário prevê um programa fixo de teste, sem rede, modelo ou acesso ao projeto. O resultado do processo não aprova gates. A CLI continua com acompanhamento manual e o MCP permanece somente para leitura.
 
+A E35 implementa o validador interno de admissão em memória. A checagem usa estado, autorização, limites, controles e tempo fornecidos. A emissão e o consumo da autorização e a verificação dos controles do ambiente cabem ao futuro supervisor.
+
 Antes de executar, mapear requisitos, produtos, destinos, arquivos afetados e riscos aos papéis da seção 8. Registrar no fluxo os papéis selecionados e dispensados, motivos, dependências, entregas, permissões e orçamento. Reavaliar a seleção ao mudar o escopo. Enviar a cada agente apenas os artefatos necessários.
 
 - Acionar **Designer UX/UI** ao criar ou alterar telas, navegação, interações ou acessibilidade. Entregar os fluxos ao Desenvolvedor e os cenários ao QA.

@@ -1,6 +1,6 @@
 # ADR-0042 — Isolated execution of a workflow role
 
-Status — Proposed contract for M5 (E34). No executor or supported host yet.
+Status — Proposed execution contract (E34), with internal admission implemented in E35. No executor or supported host yet.
 
 ## Scope and trust
 
@@ -49,9 +49,9 @@ Keep a bounded, private supervisor audit outside worker control. Record only gen
 
 ## Implementation and acceptance
 
-First implement a pure internal admission check over supplied state, grant, policy, host capabilities and time. Return a decision and stable reason code. Test it with synthetic inputs without writes, launches, CLI changes or MCP changes. A positive decision alone cannot authorize a later launch.
+E35 implements a pure [internal admission check](../../crates/aion-cli/src/workflow/admission.rs) over supplied state, grant, policy, host capabilities and time. It returns a decision and a stable refusal code. The unit tests use synthetic inputs. Grant issuance and consumption, workflow writes, verification of actual host controls and process launch belong to a future supervisor. A positive decision alone cannot authorize a later launch.
 
-Use the first row for the initial increment. The remaining tests require an isolated disposable runner. Collect redacted evidence for each backend, host and architecture before enabling it. All rows are pending.
+E35 covers the admission and compatibility row. The remaining tests require an isolated disposable runner. Collect redacted evidence for each backend, host and architecture before enabling it.
 
 | Test | Required observation |
 | --- | --- |
