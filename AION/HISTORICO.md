@@ -527,3 +527,11 @@ Executado também o comando do README com `--evidence-dir`. O pacote tinha 18 ar
 ## Registro 59 · 2026-12-26 · Codex · Fechamento E33
 
 [CI de 8026e9c](https://github.com/flavioguisantos/aion/actions/runs/51985291144) aprovada no Windows, Linux amd64, Linux arm64 e índice OCI. A demonstração passou nos dois Linux nativos e produziu os artefatos `workflow-service-linux-x86_64` e `workflow-service-linux-arm64`. A recuperação, as aprovações manuais de fixture e a paridade dos relatórios estão verificadas. M5 parcial. Próxima ação, delimitar o contrato de execução isolada dos papéis e seus limites de tempo e recursos.
+
+## Registro 61 · 2026-12-27 · Codex · E34
+
+Aberto o recorte documental de isolamento e limites de execução dos papéis. Delegado ao GPT-6.3 Astra com esforço muito alto (`xhigh`) pela criticidade das fronteiras de segurança e da recuperação. Identificados registros locais preexistentes da C27. A consulta inicial ao remoto falhou por DNS dentro da sandbox. A consulta autorizada fora dela confirmou `c9bf25f` em `origin/main`.
+
+A CI da base `c9bf25f` passou no Windows e Linux amd64. Os testes HTTP no ARM64 passaram e a etapa de conformidade CycloneDX falhou no download do esquema com HTTP 503. O job de índice OCI foi omitido nessa execução.
+
+GPT-6.3 Astra entregou a ADR-0042 e as referências no índice e nos §§27/29. A sessão principal revisou limites, concorrência, pausa, cancelamento, retomada e aprovação independente. O executor conferiu 76 links e âncoras e a revisão principal conferiu os 13 links da nova ADR e suas referências. `git diff --check` passou. O recorte é documental e não há testes locais de execução. O próximo incremento é validar em memória estado, autorização, orçamento e capacidades com entradas sintéticas. Os critérios de isolamento em ambiente descartável seguem pendentes.
