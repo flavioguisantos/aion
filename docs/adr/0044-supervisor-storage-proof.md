@@ -1,6 +1,6 @@
 # ADR-0044 — Isolated proof of supervisor storage and writer fencing
 
-Status — Proposed test protocol (E38) with a [writer-process trial](#writer-process-trial-e39) (E39) and an [in-memory rehearsal](#volatile-state-rehearsal-e40) (E40). Storage qualification remains pending. M5 remains partial.
+Status — Proposed test protocol (E38) with a [writer-process trial](#writer-process-trial-e39) (E39), an [in-memory rehearsal](#volatile-state-rehearsal-e40) (E40), a [block backend calibration](#block-backend-calibration-e41) and a [two-case ext4 guest trial](#disposable-ext4-guest-trial-e41) (E41). Storage qualification remains pending. M5 remains partial.
 
 ## Candidate and limits
 
@@ -94,9 +94,47 @@ Sixteen negative controls inject damage into the surviving map. Each must trigge
 
 This rehearses the checks and evidence format only. There is no real device, guest, filesystem, lock, journal, hardware cache or workflow replay. Record atomicity and exclusive custody are model assumptions. The trace records simulated operations. Passing this test supplies no ext4 or power-loss evidence.
 
+## Block backend calibration (E41)
+
+Run the [standalone calibration](../../tests/supervisor_nbd.py) with standard-library Python 3.11+ on Linux. It uses a private Unix domain socket under `/tmp`. It accepts no storage path, opens no device and uses no TCP, kernel NBD driver or hypervisor.
+
+```sh
+python3 -I -B -S tests/supervisor_nbd.py
+```
+
+The backend implements a subset of [fixed newstyle NBD](https://github.com/NetworkBlockDevice/nbd/blob/master/doc/proto.md). It accepts one client per socket and requires `NBD_OPT_GO` with block size negotiation for the unnamed 64 MiB export. Reads and writes must align to 512 bytes and transfer at most 1 MiB. Requests execute serially with simple replies. Ordinary writes replace dirty sectors. Flush moves all dirty sectors to stable RAM. FUA writes update only their own stable sectors and discard overlapping dirty copies. Both maps live in one controller process. Losing that process ends the trial.
+
+For integration, initialize `Volume()` once or pass exactly 64 MiB of disposable fixture bytes as `initial_image`. In `with volume.attach() as endpoint`, give the client only `endpoint.path`. Pause the client and call `endpoint.fence()` inside the context. The fence serializes with applied requests and replies, shuts down the socket and joins the serving thread. A request still awaiting data cannot publish after the fence. A client that already sent `NBD_CMD_DISC` also requires an explicit fence. Neither detach nor fence flushes the cache. Unexpected EOF, missing completion evidence, failed probes and incomplete teardown prevent reuse.
+
+After leaving the context, call `volume.cut()` before reconnecting. This tests three private sectors immediately beyond the export through the same cache. A baseline flushed during construction must survive both cuts. Each round writes a volatile marker, writes a different sector with FUA, confirms visibility and drops the entire dirty map. The volatile sector must read as zero and the forced sector must hold that round's marker. Reattach to the same `Volume` through a fresh socket. At most two cuts are allowed.
+
+The calibration checks overlapping writes, the last sector, maximum transfer, refused options and commands, invalid flags, alignment and bounds. It fences a pending FUA before sending its payload and rejects the late send. Both reconnects must return the same exact flushed and forced bytes with no dirty overwrite. Invalid seed images must fail at construction. Four separate volumes must enter quarantine on an oversized write header, truncated FUA payload, missing explicit fence or lost baseline. The oversized write fails before payload allocation.
+
+Success emits one JSON object under 64 KiB. Each I/O row in `trace` contains the sequence number, source, NBD command, flags, byte offset, length and outcome. Numeric outcomes are reply status codes, `closed` marks disconnect and `fenced` marks cancellation before application. Completion records a successful reply send, without proving client receipt. Cut rows include the round and discarded sector count. The backend caps the trace at 768 events, negotiation at 16 options of at most 4 KiB each, socket waits at ten seconds and frame reception at a 120-second connection deadline.
+
+The standalone run tests loss of this backend's dirty RAM through a live NBD connection. It supplies no guest, journal, supervisor replay or physical durability evidence. A guest controller must also enforce the full trial limits, verify guest destruction independently and account for every cache above the backend.
+
 ### Future disposable guest adapter
 
 1. Pin an offline x86_64 virtual machine runner, bootable Linux kernel and minimal root image with the fixture and ext4 tools. Require a private control channel, external resource limits, exclusive ownership of the disposable data volume and an instrumented block backend with separate stable and volatile storage. Keep the observer and redacted event trace outside the guest and volatile cache.
 2. Calibrate the backend first. Reserve private probe addresses outside the guest-visible filesystem in the same cache and failure domain. Trace ordered request IDs, write flags, flushes, FUA and completions. Flush the baseline before publication. Verify that a probe FUA leaves a preceding ordinary probe volatile in this profile. Reject any hidden cache, unobserved flush, missing completion evidence or failed probe.
 3. At the selected writer barrier, stop guest execution and close admission to guest I/O. Record which requests completed and fence pending requests against future publication. Issue the two round probes through the backend. Abruptly discard guest state and all unflushed device state without a shutdown, detach flush or snapshot restore. Preserve the stable backing and trace. Prove the old owner and all paths for delayed writes are gone.
 4. Check the probes and boot a fresh guest with exclusive access to the same backing. Allow normal journal recovery and read the head under a fresh lock. Record exact comparison results outside the guest. Repeat the cut and recovery before any fixture mutation or orphan removal. Keep uncertain resources quarantined. Apply the full limits, matrix and teardown requirements above before claiming qualification.
+
+## Disposable ext4 guest trial (E41)
+
+The [optional controller](../../tests/supervisor_guest.py) compiles a [static init fixture](../../tests/supervisor_guest.c), makes a private 64 MiB ext4 image with `mkfs.ext4`, and seeds a fresh in-memory NBD volume per case. Run on unprivileged isolated Linux x86_64 with Python 3.11+, a C compiler with static libc, e2fsprogs and trusted, versioned QEMU and kernel artifacts. The kernel needs initramfs, serial console, devtmpfs, VirtIO PCI and block support, and ext4 built in. The four input paths refer to the QEMU executable, kernel, BIOS and QEMU firmware directory.
+
+```sh
+python3 -I -B -S tests/supervisor_guest.py \
+  --qemu "$QEMU" --kernel "$KERNEL" --bios "$BIOS" --firmware "$FIRMWARE_DIR"
+```
+
+The guest runs with one TCG CPU, 384 MiB RAM, a private serial pipe and a single VirtIO disk over [QEMU's Unix NBD transport](https://www.qemu.org/docs/master/system/invocation.html). The controller waits for a named serial barrier, stops the guest, fences the NBD endpoint, kills and reaps that guest, then discards dirty sectors using the calibrated backend. The next guest opens a fresh connection to the preserved stable RAM and mounts ext4 normally. It compares the authoritative bytes while holding the fixture lock. The second cut happens after the first verification and before any further fixture update.
+
+| Case | Writer barrier | Expected after each of two cuts |
+| --- | --- | --- |
+| Abort | Stage file synced and closed before rename | Exact predecessor |
+| Commit | Stage file synced and closed, rename and directory sync completed | Exact successor |
+
+The report includes acknowledged writer flushes, discarded sector counts and whether the kernel reported journal recovery on each reboot. Each serial wait is bounded at 15 seconds and checks at most 64 KiB. This configuration tests actual ext4 guest death and loss of an instrumented cache while the controller survives. The stable backing is process RAM. Full replay, an unknown publication with both possible outcomes, the rest of the fault matrix, resource qualification and physical power-loss tolerance remain pending.

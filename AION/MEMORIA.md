@@ -1,6 +1,6 @@
 # Memória operacional da AION
 
-**Revisão 159 · 2026-12-28 · M5 parcial, E40 publicada e CI aprovada · [Registro 74](HISTORICO.md)**
+**Revisão 161 · 2026-12-28 · M5 parcial, E41 validada localmente · [Registro 75](HISTORICO.md)**
 
 Objetivo permanente — Uma linguagem portátil para back-end, front-end, desktop e mobile, com compilador independente de IA. Reutilizar o domínio em Linux, Windows, macOS, navegador, WASI, Android e iOS. AION é nome provisório.
 
@@ -49,7 +49,8 @@ Objetivo permanente — Uma linguagem portátil para back-end, front-end, deskto
 - **E37 publicada em 7a0ca68 · M5 parcial** — [Modelo sintético em memória](../docs/adr/0043-workflow-reservation.md#executable-model-e37). 20 testes novos e suítes Windows e Ubuntu aprovadas. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52185925988).
 - **E38 publicada em 17ea139 · M5 parcial** — [Protocolo de prova isolada de persistência e cercamento](../docs/adr/0044-supervisor-storage-proof.md). [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52190186568).
 - **E39 publicada em 1106656 · M5 parcial** — [Ensaio de queda de escritores](../tests/supervisor_storage.py) com cinco casos, dez execuções em ext4 e regressões Windows e Ubuntu aprovadas. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52295219817).
-- **E40 publicada em 3b6d031 · M5 parcial** — [Modelo de perda de estado volátil](../tests/supervisor_powercut.py), quatro cenários com dois cortes cada e 16 controles negativos. Suítes Windows e Ubuntu aprovadas. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52297156440). Próxima ação, preparar ou obter acesso a um guest descartável autorizado e implementar o adaptador descrito na ADR-0044.
+- **E40 publicada em 3b6d031 · M5 parcial** — [Modelo de perda de estado volátil](../tests/supervisor_powercut.py), quatro cenários com dois cortes cada e 16 controles negativos. Suítes Windows e Ubuntu aprovadas. [CI aprovada](https://github.com/flavioguisantos/aion/actions/runs/52297156440).
+- **E41 validada localmente · M5 parcial** — [Backend NBD calibrado e guest ext4](../docs/adr/0044-supervisor-storage-proof.md#disposable-ext4-guest-trial-e41), com dois cortes por caso antes de publicar e após sincronizar o diretório. Regressões Windows e Ubuntu aprovadas. Publicação pendente. Próximo recorte, produzir os dois desfechos possíveis da publicação incerta no guest.
 
 ## Regra permanente D13 — seleção automática por tarefa
 
