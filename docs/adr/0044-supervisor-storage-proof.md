@@ -1,6 +1,6 @@
 # ADR-0044 — Isolated proof of supervisor storage and writer fencing
 
-Status — Proposed test protocol (E38). Storage qualification remains pending. M5 remains partial.
+Status — Proposed test protocol (E38) with a [writer-process trial](#writer-process-trial-e39) (E39). Storage qualification remains pending. M5 remains partial.
 
 ## Candidate and limits
 
@@ -48,3 +48,25 @@ Start with a successful commit and a proven abort. Place deterministic barriers 
 Report process death with a surviving kernel separately from an abrupt guest cut without shutdown. For storage-loss evidence also discard unflushed state throughout the modeled device stack. Trace [flush and force-unit-access behavior](https://docs.kernel.org/block/writeback_cache_control.html) and show a volatile control write disappears while a previously flushed control survives. A guest reset with surviving host caches proves only guest failure. Limit claims to the tested failure domain. Physical power-loss tolerance remains unproven without separate hardware evidence.
 
 Proposed harness ceilings per trial are 120 seconds, 30 further seconds for teardown and 64 KiB of evidence. Before starting require enforceable limits on case count, CPU, RAM and total storage. Retain a redacted matrix of build, configuration, fault point, failure domain, barrier results, generations, replay verdict, resource peaks and cleanup. Exclude payloads, secrets, grant material and paths per [ADR-0042](0042-workflow-execution.md). Stop on mismatch, timeout or missing evidence. Verify fixture processes, handles and attachments are gone and dispose only of identified test resources. Quarantine uncertain leftovers. Require every observation and clean teardown before accepting this configuration. Containment and execution still require separate proofs.
+
+## Writer process trial (E39)
+
+Run the [standalone test](../../tests/supervisor_storage.py) from the repository root as an unprivileged user in an isolated Linux x86_64 environment with Python 3.11+, procfs and local ext4 on `/tmp`. It uses the standard library, needs no network and creates a private directory per case. It accepts no storage path and never opens a real workflow.
+
+```sh
+python3 -I -B -S tests/supervisor_storage.py
+```
+
+Each 72-byte image contains the eight-byte `AION-E39` tag, a random 16-byte fixture identity, an unsigned big-endian 64-bit generation, an eight-byte operation label and a SHA-256 checksum. The controller compares exact images. Distinct labels distinguish the abandoned writer and its successor even at the same generation. Each spawned process opens its own lock and checks the mount, device, inode, ownership, mode and link count. Pipes hold processes at named barriers. A kill must be confirmed by joining that child and observing its `SIGKILL` exit status before a new process takes the lock.
+
+| JSON case | Required observation with the same kernel |
+| --- | --- |
+| `competition` | While the owner waits before rename, a contender returns `busy` and exits with both files unchanged. The owner commits. A reader that saw generation 0 before locking must reject its stale write. A fresh process verifies generation 1. |
+| `before-rename` | Kill after file sync and close. A new process verifies generation 0 and the exact orphan under lock, removes the orphan and syncs the directory. A different generation 1 commit survives a delayed stale request and a fresh read. |
+| `before-directory-sync` | Kill after rename. A fresh process sees generation 1. The controller classifies publication as unknown and refuses further writes. Visibility gives no cold recovery evidence. |
+| `before-reply` | Kill after the controller observes successful directory sync. A fresh process must see the exact committed successor. The caller missed the reply and remains blocked in this trial. |
+| `replacement` | Replace the lock while retaining the original inode. The writer rejects the substitute without staging or changing generation 0. |
+
+Success emits one JSON object after all five cases and cleanup. A mismatch or timeout fails the run. Each case has a 90-second alarm, 10-second response and join limits and a 20-second disposal alarm. The test limits each process to 30 CPU seconds, 256 MiB of address space and 64 KiB per regular file. Disposal checks for surviving children, verifies the private directory and validates its inventory before unlinking files. Unverified setup or teardown can leave quarantined resources. Never reuse those directories.
+
+These tests cover cooperating fixture processes under exclusive directory custody. Quarantine is held by the surviving controller until disposal. The trial uses a miniature image and skips workflow replay, encoded capacity checks, deliberate handle leaks and storage fault injection. It provisions no dedicated volume, enforces no aggregate volume quota and performs no guest reset or loss of volatile state. The full protocol above, including cold recovery, remains open. The CLI, MCP and execution boundary are unchanged.
