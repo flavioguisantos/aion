@@ -1,6 +1,6 @@
 # ADR-0044 — Isolated proof of supervisor storage and writer fencing
 
-Status — Proposed test protocol (E38) with a [writer-process trial](#writer-process-trial-e39) (E39). Storage qualification remains pending. M5 remains partial.
+Status — Proposed test protocol (E38) with a [writer-process trial](#writer-process-trial-e39) (E39) and an [in-memory rehearsal](#volatile-state-rehearsal-e40) (E40). Storage qualification remains pending. M5 remains partial.
 
 ## Candidate and limits
 
@@ -70,3 +70,33 @@ Each 72-byte image contains the eight-byte `AION-E39` tag, a random 16-byte fixt
 Success emits one JSON object after all five cases and cleanup. A mismatch or timeout fails the run. Each case has a 90-second alarm, 10-second response and join limits and a 20-second disposal alarm. The test limits each process to 30 CPU seconds, 256 MiB of address space and 64 KiB per regular file. Disposal checks for surviving children, verifies the private directory and validates its inventory before unlinking files. Unverified setup or teardown can leave quarantined resources. Never reuse those directories.
 
 These tests cover cooperating fixture processes under exclusive directory custody. Quarantine is held by the surviving controller until disposal. The trial uses a miniature image and skips workflow replay, encoded capacity checks, deliberate handle leaks and storage fault injection. It provisions no dedicated volume, enforces no aggregate volume quota and performs no guest reset or loss of volatile state. The full protocol above, including cold recovery, remains open. The CLI, MCP and execution boundary are unchanged.
+
+## Volatile state rehearsal (E40)
+
+Run the [standalone model](../../tests/supervisor_powercut.py) offline with standard-library Python. It accepts no paths, creates no files or processes and emits one deterministic JSON object. A mismatch exits with an error.
+
+```sh
+python3 -I -B -S tests/supervisor_powercut.py
+```
+
+The model uses atomic byte records in two private maps. Ordinary writes enter a volatile cache. A flush persists the cache, FUA persists only its own record and a scheduled writeback can persist one dirty record independently. A cut discards the cache and reopens the same backing map. Only the `head` selector names the authoritative image. Both image slots use the 72-byte E39 layout with tag `AION-E40` and a fixed synthetic identity. The second slot is flushed before publication.
+
+| Schedule | Observed publication | Required generation after both cuts |
+| --- | --- | --- |
+| `before-reply` | Directory barrier completed, reply lost | 2 |
+| `before-rename` | Aborted with a stable staged image | 1 |
+| `unknown-old` | Replacement cached when cut | 1 |
+| `unknown-new` | Replacement written back before the directory barrier | 2 |
+
+Before each cut, write a volatile marker and a separate FUA marker for that round. Verify that the volatile marker is visible. After each cut require its absence, the original flushed baseline and the current FUA marker. No flush or publication intervenes between cuts. For either unknown schedule the verifier allows both exact images on first recovery. The second observation must match the first byte for byte. The harness separately checks which schedule ran.
+
+Sixteen negative controls inject damage into the surviving map. Each must trigger its expected quarantine reason. They cover failed probes, missing authority, invalid framing or checksum, foreign and divergent images, skipped or regressed generations, stage promotion, loss of a committed image and a changed winner in either direction.
+
+This rehearses the checks and evidence format only. There is no real device, guest, filesystem, lock, journal, hardware cache or workflow replay. Record atomicity and exclusive custody are model assumptions. The trace records simulated operations. Passing this test supplies no ext4 or power-loss evidence.
+
+### Future disposable guest adapter
+
+1. Pin an offline x86_64 virtual machine runner, bootable Linux kernel and minimal root image with the fixture and ext4 tools. Require a private control channel, external resource limits, exclusive ownership of the disposable data volume and an instrumented block backend with separate stable and volatile storage. Keep the observer and redacted event trace outside the guest and volatile cache.
+2. Calibrate the backend first. Reserve private probe addresses outside the guest-visible filesystem in the same cache and failure domain. Trace ordered request IDs, write flags, flushes, FUA and completions. Flush the baseline before publication. Verify that a probe FUA leaves a preceding ordinary probe volatile in this profile. Reject any hidden cache, unobserved flush, missing completion evidence or failed probe.
+3. At the selected writer barrier, stop guest execution and close admission to guest I/O. Record which requests completed and fence pending requests against future publication. Issue the two round probes through the backend. Abruptly discard guest state and all unflushed device state without a shutdown, detach flush or snapshot restore. Preserve the stable backing and trace. Prove the old owner and all paths for delayed writes are gone.
+4. Check the probes and boot a fresh guest with exclusive access to the same backing. Allow normal journal recovery and read the head under a fresh lock. Record exact comparison results outside the guest. Repeat the cut and recovery before any fixture mutation or orphan removal. Keep uncertain resources quarantined. Apply the full limits, matrix and teardown requirements above before claiming qualification.

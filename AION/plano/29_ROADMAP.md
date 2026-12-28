@@ -51,11 +51,11 @@ O aceite de cluster cobre kind amd64. Permanecem pendentes kind ARM64, verifica�
 
 A [prova com `hello-api`](../../README.md#run-the-manual-workflow-with-hello-api) registra uma falha real da sonda de saúde, impede o início de QA enquanto o papel Desenvolvedor está em falha, recupera esse papel e associa as evidências de check, teste e auditoria ao fluxo. O relatório é consultado por CLI e MCP. Os cinco papéis são acompanhados manualmente e a seleção dos nove é verificada no planejamento. O aceite de M5 ainda depende da execução coordenada dos papéis, dos limites de execução e da aprovação de ações externas.
 
-### Contrato, admissão e reserva para execução isolada de M5 (E34–E39)
+### Contrato, admissão e reserva para execução isolada de M5 (E34–E40)
 
 A [ADR-0042](../../docs/adr/0042-workflow-execution.md) propõe limites e testes de isolamento, interrupção e recuperação. A E35 cobre a admissão em memória com entradas sintéticas. A E36 define a proposta de [reserva durável e recuperação dos registros do supervisor](../../docs/adr/0043-workflow-reservation.md).
 
-A E37 modela a reserva e a recuperação em memória e exercita a matriz de falhas com dados sintéticos. A E38 define o [protocolo de prova isolada de persistência e cercamento](../../docs/adr/0044-supervisor-storage-proof.md). A E39 exercita a publicação e a retomada com escritores sintéticos em processos Linux independentes, com o kernel e o dispositivo preservados. A qualificação ainda exige a matriz restante do protocolo, incluindo perda de estado volátil em volume descartável e recuperação fria. Cada ambiente precisará demonstrar a durabilidade e os controles de isolamento antes de permitir execução. M5 continua parcial.
+A E37 modela a reserva e a recuperação em memória e exercita a matriz de falhas com dados sintéticos. A E38 define o [protocolo de prova isolada de persistência e cercamento](../../docs/adr/0044-supervisor-storage-proof.md). A E39 exercita a publicação e a retomada com escritores sintéticos em processos Linux independentes, com o kernel e o dispositivo preservados. A E40 prepara a calibração do corte e os critérios de recuperação com um [modelo sintético de perda de estado volátil](../../tests/supervisor_powercut.py). A qualificação ainda exige perda de estado volátil em guest ext4 com volume descartável, recuperação fria e a matriz restante do protocolo. Cada ambiente precisará demonstrar a durabilidade e os controles de isolamento antes de permitir execução. M5 continua parcial.
 
 ## 29.1 Critérios de aceite adicionais
 

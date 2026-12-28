@@ -15,6 +15,7 @@ try {
     cargo test --workspace --locked
     & $Python -B tests/resource_cleanup.py --check
     & $Python -B tests/oci_index.py
+    & $Python -I -B -S tests/supervisor_powercut.py
     & "$PSScriptRoot/conformance/contracts.ps1" -Python $Python
 } finally {
     Pop-Location
